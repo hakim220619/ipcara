@@ -2,8 +2,8 @@
 import { Head, useForm, usePage } from '@inertiajs/vue3';
 import { RotateCcw, Save } from '@lucide/vue';
 import { computed, onBeforeUnmount, watch } from 'vue';
-import GlowCard from '@/components/ipcara/GlowCard.vue';
-import ProgressBar from '@/components/ipcara/ProgressBar.vue';
+import GlowCard from '@/components/seruni-ipc/GlowCard.vue';
+import ProgressBar from '@/components/seruni-ipc/ProgressBar.vue';
 import InputError from '@/components/InputError.vue';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -210,7 +210,7 @@ function submit() {
                                 <span
                                     class="bg-sidebar-primary size-5 rounded"
                                 ></span>
-                                <span class="text-xs font-bold">IPCARA</span>
+                                <span class="text-xs font-bold">SERUNI-IPC</span>
                             </div>
                             <p
                                 class="bg-sidebar-accent text-sidebar-accent-foreground mb-1 rounded px-2 py-1 text-[11px]"

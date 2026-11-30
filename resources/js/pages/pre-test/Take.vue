@@ -2,7 +2,7 @@
 import { Head } from '@inertiajs/vue3';
 import TestRunner, {
     type TestQuestion,
-} from '@/components/ipcara/TestRunner.vue';
+} from '@/components/seruni-ipc/TestRunner.vue';
 import {
     index as preTestIndex,
     submit as preTestSubmit,

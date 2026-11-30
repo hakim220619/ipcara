@@ -8,7 +8,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 #[Fillable([
-    'topic_id', 'title', 'slug', 'type', 'level', 'summary', 'content',
+    'topic_id', 'title', 'slug', 'type', 'level', 'summary', 'content', 'references',
     'video_url', 'video_duration_seconds', 'attachment_path',
     'estimated_minutes', 'order', 'is_published', 'created_by',
 ])]
@@ -18,6 +18,7 @@ class Material extends Model
     {
         return [
             'is_published' => 'boolean',
+            'references' => 'array',
         ];
     }
 

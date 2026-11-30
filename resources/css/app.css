@@ -94,7 +94,7 @@
 }
 
 :root {
-    /* IPCARA theme: biru muda (#76C0EC) dan putih, kesan digital */
+    /* SERUNI-IPC theme: biru muda (#76C0EC) dan putih, kesan digital */
     --background: hsl(0 0% 100%);
     --foreground: hsl(222 47% 15%);
     --card: hsl(0 0% 100%);
@@ -144,7 +144,7 @@
     }
 }
 
-/* Utilitas visual IPCARA */
+/* Utilitas visual SERUNI-IPC */
 @utility glow-card {
     box-shadow:
         0 0 0 1px color-mix(in srgb, var(--glow) 25%, transparent),

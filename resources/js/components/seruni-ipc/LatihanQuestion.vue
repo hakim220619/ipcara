@@ -5,6 +5,7 @@ export type LatihanFeedback = {
     correct_label: string | null;
     is_correct: boolean;
     explanation: string | null;
+    source?: string | null;
 };
 
 export type LatihanQuestionData = {
@@ -17,7 +18,7 @@ export type LatihanQuestionData = {
 </script>
 
 <script setup lang="ts">
-import { CheckCircle2, Lightbulb, XCircle } from '@lucide/vue';
+import { BookMarked, CheckCircle2, Lightbulb, XCircle } from '@lucide/vue';
 import { computed } from 'vue';
 
 const props = defineProps<{
@@ -144,6 +145,16 @@ function optionState(id: number) {
                 <span
                     ><strong class="text-foreground">Mengapa?</strong>
                     {{ feedback.explanation }}</span
+                >
+            </p>
+            <p
+                v-if="feedback.source"
+                class="text-muted-foreground flex items-start gap-2 text-xs leading-relaxed"
+            >
+                <BookMarked class="text-primary mt-0.5 size-3.5 shrink-0" />
+                <span
+                    ><strong class="text-foreground">Sumber:</strong>
+                    {{ feedback.source }}</span
                 >
             </p>
         </div>

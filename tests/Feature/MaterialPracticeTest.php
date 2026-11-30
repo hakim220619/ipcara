@@ -30,7 +30,7 @@ class MaterialPracticeTest extends TestCase
         parent::setUp();
 
         $this->seed(DatabaseSeeder::class);
-        $this->mahasiswa = User::query()->where('email', 'mahasiswa@ipcara.test')->firstOrFail();
+        $this->mahasiswa = User::query()->where('email', 'mahasiswa@seruni-ipc.test')->firstOrFail();
         $this->material = Material::query()->orderBy('topic_id')->orderBy('order')->firstOrFail();
 
         $preTest = TestModel::query()->where('kind', TestModel::KIND_PRE_TEST)->firstOrFail();
@@ -254,14 +254,14 @@ class MaterialPracticeTest extends TestCase
         $this->get(route('post-test.result'))
             ->assertInertia(fn (Assert $page) => $page
                 ->component('post-test/Result')
-                ->has('topics', 5)
+                ->has('topics', 11)
                 ->has('criteria')
                 ->where('result.pre_percent', 0)
                 ->where('report.postTest.score', 0)
                 ->where('report.practice.mastered', 15)
                 ->where('report.practice.attempts', 1)
                 ->has('report.practice.materials', 15)
-                ->has('report.topics', 5)
+                ->has('report.topics', 11)
                 ->where('report.conclusion.verdict', 'Perlu Peningkatan')
                 ->where('report.conclusion.tone', 'low')
                 ->where('report.conclusion.recommendation', fn ($text) => str_contains($text, 'Pelajari kembali topik'))

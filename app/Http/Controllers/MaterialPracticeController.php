@@ -184,6 +184,7 @@ class MaterialPracticeController extends Controller
                 'correct_label' => $correct?->label,
                 'is_correct' => (bool) $answer->is_correct,
                 'explanation' => $question->explanation,
+                'source' => $question->source,
             ] : null,
         ];
     }

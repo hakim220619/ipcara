@@ -2,9 +2,9 @@
 import { Head, router, useForm } from '@inertiajs/vue3';
 import { Pencil, Plus, Save, Trash2 } from '@lucide/vue';
 import { ref } from 'vue';
-import ConfirmDialog from '@/components/ipcara/ConfirmDialog.vue';
-import FormTextarea from '@/components/ipcara/FormTextarea.vue';
-import GlowCard from '@/components/ipcara/GlowCard.vue';
+import ConfirmDialog from '@/components/seruni-ipc/ConfirmDialog.vue';
+import FormTextarea from '@/components/seruni-ipc/FormTextarea.vue';
+import GlowCard from '@/components/seruni-ipc/GlowCard.vue';
 import InputError from '@/components/InputError.vue';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';

@@ -2,10 +2,10 @@
 import { Head, router } from '@inertiajs/vue3';
 import { ArrowRight, CheckCheck, Flag } from '@lucide/vue';
 import { computed, onMounted, ref, watch } from 'vue';
-import GlowCard from '@/components/ipcara/GlowCard.vue';
+import GlowCard from '@/components/seruni-ipc/GlowCard.vue';
 import LatihanQuestion, {
     type LatihanQuestionData,
-} from '@/components/ipcara/LatihanQuestion.vue';
+} from '@/components/seruni-ipc/LatihanQuestion.vue';
 import { Button } from '@/components/ui/button';
 import { show as materiShow, index as materiIndex } from '@/routes/materi';
 import {

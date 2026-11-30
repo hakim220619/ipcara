@@ -10,8 +10,8 @@ import {
     TrendingUp,
     Users,
 } from '@lucide/vue';
-import GlowCard from '@/components/ipcara/GlowCard.vue';
-import ProgressBar from '@/components/ipcara/ProgressBar.vue';
+import GlowCard from '@/components/seruni-ipc/GlowCard.vue';
+import ProgressBar from '@/components/seruni-ipc/ProgressBar.vue';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { dashboard as adminDashboard } from '@/routes/admin';

@@ -66,6 +66,9 @@ class TestAttempt extends Model
                 'percent' => (float) $a->score,
                 'level' => $a->level,
                 'recommended' => $a->isRecommended(),
+                // Profil per dimensi: {pengetahuan: {correct, total}, keterampilan: {correct, total}}.
+                'dimensions' => $a->detail['dimensions'] ?? null,
+                'focus' => $a->detail['focus'] ?? null,
             ])
             ->all();
 

@@ -15,7 +15,7 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
-        $middleware->encryptCookies(except: ['sidebar_state', 'ipcara_cache_reset']);
+        $middleware->encryptCookies(except: ['sidebar_state', 'seruni_ipc_cache_reset']);
         // Percayai header X-Forwarded-* dari proxy (mis. ngrok) agar URL memakai https.
         $middleware->trustProxies(at: '*');
 

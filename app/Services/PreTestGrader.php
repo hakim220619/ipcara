@@ -18,6 +18,10 @@ use Illuminate\Support\Facades\DB;
  *  1. Nilai per topik (0–100) = benar / jumlah soal topik × 100.
  *  2. Total nilai = jumlah nilai semua topik (maks. jumlah topik × 100),
  *     persentase keseluruhan = total nilai / nilai maksimum × 100.
+ *
+ * Tiap topik juga diprofilkan per dimensi (pengetahuan dan keterampilan). Dimensi dianggap dikuasai
+ * bila semua soalnya benar; dimensi yang belum dikuasai menentukan materi rekomendasi:
+ * pengetahuan → materi penguatan sesuai kategori nilai, keterampilan → materi simulasi/kasus tindakan.
  */
 class PreTestGrader
 {
@@ -50,10 +54,16 @@ class PreTestGrader
                     ],
                 );
 
-                $perTopic[$question->topic_id] ??= ['correct' => 0, 'total' => 0, 'answered' => 0];
+                $perTopic[$question->topic_id] ??= ['correct' => 0, 'total' => 0, 'answered' => 0, 'dimensions' => []];
                 $perTopic[$question->topic_id]['total']++;
                 $perTopic[$question->topic_id]['correct'] += (int) $isCorrect;
                 $perTopic[$question->topic_id]['answered'] += (int) ($option !== null);
+
+                if ($question->dimension) {
+                    $perTopic[$question->topic_id]['dimensions'][$question->dimension] ??= ['correct' => 0, 'total' => 0];
+                    $perTopic[$question->topic_id]['dimensions'][$question->dimension]['total']++;
+                    $perTopic[$question->topic_id]['dimensions'][$question->dimension]['correct'] += (int) $isCorrect;
+                }
             }
 
             $perTopic = array_map(
@@ -85,7 +95,7 @@ class PreTestGrader
      * Simpan nilai per topik, hitung total nilai & persentase keseluruhan, lalu susun rekomendasi.
      * Dipakai oleh pengerjaan pre-test maupun input nilai manual oleh admin.
      *
-     * @param  array<int, array{score: float|int, correct?: int, total?: int, answered?: int}>  $topicScores  topic_id => nilai
+     * @param  array<int, array{score: float|int, correct?: int, total?: int, answered?: int, dimensions?: array<string, array{correct: int, total: int}>}>  $topicScores  topic_id => nilai
      */
     public function applyTopicScores(TestAttempt $attempt, array $topicScores, CarbonInterface $finishedAt): TestAttempt
     {
@@ -99,6 +109,7 @@ class PreTestGrader
             foreach ($topicScores as $topicId => $row) {
                 $topicScore = round(min(100, max(0, (float) $row['score'])), 2);
                 $classification = AbilityAssessment::classify($topicScore);
+                $dimensions = $row['dimensions'] ?? [];
                 $correct += (int) ($row['correct'] ?? 0);
                 $total += (int) ($row['total'] ?? 0);
 
@@ -115,6 +126,8 @@ class PreTestGrader
                         'total' => $row['total'] ?? null,
                         'answered' => $row['answered'] ?? null,
                         'recommended' => $classification['recommended'],
+                        'dimensions' => $dimensions ?: null,
+                        'focus' => AbilityAssessment::focusFor($dimensions),
                     ],
                     'assessed_at' => $finishedAt,
                 ]);
@@ -137,34 +150,61 @@ class PreTestGrader
                 'finished_at' => $finishedAt,
             ]);
 
-            // Prioritas: "perlu dipelajari" (<60%) lebih dulu, lalu "perlu penguatan" (60–79%), masing-masing dari nilai terendah.
+            // Prioritas: "perlu dipelajari" (0–2/5 benar) lebih dulu, lalu "perlu penguatan" (3–4/5 benar), masing-masing dari nilai terendah.
             usort($weakTopics, fn ($a, $b) => (float) $a->score <=> (float) $b->score);
 
-            foreach ($weakTopics as $priority => $assessment) {
-                $material = Material::query()
-                    ->where('topic_id', $assessment->topic_id)
-                    ->where('is_published', true)
-                    ->where('level', $assessment->recommended_material_level)
-                    ->orderBy('order')
-                    ->first();
+            $priority = 0;
 
-                if (! $material) {
-                    continue;
+            foreach ($weakTopics as $assessment) {
+                foreach ($this->materialsFor($assessment) as [$material, $note]) {
+                    Recommendation::query()->create([
+                        'user_id' => $attempt->user_id,
+                        'topic_id' => $assessment->topic_id,
+                        'material_id' => $material->id,
+                        'ability_assessment_id' => $assessment->id,
+                        'priority' => ++$priority,
+                        'reason' => (ScoreCriterion::forScore((float) $assessment->score)?->label ?? 'Perlu dipelajari')
+                            .' · nilai pre-test '.round((float) $assessment->score).'% · '.$note,
+                    ]);
                 }
-
-                Recommendation::query()->create([
-                    'user_id' => $attempt->user_id,
-                    'topic_id' => $assessment->topic_id,
-                    'material_id' => $material->id,
-                    'ability_assessment_id' => $assessment->id,
-                    'priority' => $priority + 1,
-                    'reason' => (ScoreCriterion::forScore((float) $assessment->score)?->label ?? 'Perlu dipelajari')
-                        .' · nilai pre-test '.round((float) $assessment->score).'%',
-                ]);
             }
 
             return $attempt->refresh();
         });
+    }
+
+    /**
+     * Materi rekomendasi sesuai dimensi yang belum dikuasai:
+     * pengetahuan → materi pada tingkat sesuai kategori nilai, keterampilan → materi simulasi/kasus tindakan.
+     *
+     * @return list<array{0: Material, 1: string}>
+     */
+    private function materialsFor(AbilityAssessment $assessment): array
+    {
+        $materials = Material::query()
+            ->where('topic_id', $assessment->topic_id)
+            ->where('is_published', true)
+            ->orderBy('order')
+            ->get();
+        $levelMaterial = $materials->firstWhere('level', $assessment->recommended_material_level);
+        $caseMaterial = $materials->firstWhere('type', 'kasus');
+        $focus = $assessment->detail['focus'] ?? null;
+
+        $picked = match ($focus) {
+            'keterampilan' => [[$caseMaterial ?? $levelMaterial, 'penguatan keterampilan (simulasi/kasus tindakan)']],
+            'keduanya' => [
+                [$levelMaterial, 'penguatan pengetahuan'],
+                [$caseMaterial, 'penguatan keterampilan (simulasi/kasus tindakan)'],
+            ],
+            'pengetahuan' => [[$levelMaterial, 'penguatan pengetahuan']],
+            default => [[$levelMaterial, 'penguatan materi']],
+        };
+
+        return collect($picked)
+            ->filter(fn (array $item) => $item[0] !== null)
+            ->unique(fn (array $item) => $item[0]->id)
+            ->values()
+            ->all();
     }
 
     /**

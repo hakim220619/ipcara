@@ -9,13 +9,13 @@ import {
     XCircle,
 } from '@lucide/vue';
 import { computed } from 'vue';
-import GlowCard from '@/components/ipcara/GlowCard.vue';
-import ProgressBar from '@/components/ipcara/ProgressBar.vue';
-import StatRing from '@/components/ipcara/StatRing.vue';
+import GlowCard from '@/components/seruni-ipc/GlowCard.vue';
+import ProgressBar from '@/components/seruni-ipc/ProgressBar.vue';
+import StatRing from '@/components/seruni-ipc/StatRing.vue';
 import { Button } from '@/components/ui/button';
 import LearningReport, {
     type LearningReportData,
-} from '@/components/ipcara/LearningReport.vue';
+} from '@/components/seruni-ipc/LearningReport.vue';
 import { result as postTestResult } from '@/routes/post-test';
 
 type Level = 'rendah' | 'sedang' | 'tinggi';

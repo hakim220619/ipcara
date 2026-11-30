@@ -72,7 +72,7 @@ class QuestionController extends Controller
     {
         DB::transaction(function () use ($request) {
             $question = Question::query()->create([
-                ...$request->safe()->only(['topic_id', 'difficulty', 'question_text', 'explanation']),
+                ...$request->safe()->only(['topic_id', 'difficulty', 'question_text', 'explanation', 'source']),
                 ...$this->practiceFields($request),
                 'type' => 'pilihan_ganda',
                 'points' => 1,
@@ -101,6 +101,7 @@ class QuestionController extends Controller
                 'difficulty' => $question->difficulty,
                 'question_text' => $question->question_text,
                 'explanation' => $question->explanation,
+                'source' => $question->source,
                 'is_active' => $question->is_active,
                 'in_pre_test' => $this->testQuestionIds(Test::KIND_PRE_TEST)->contains($question->id),
                 'in_post_test' => $this->testQuestionIds(Test::KIND_POST_TEST)->contains($question->id),
@@ -120,7 +121,7 @@ class QuestionController extends Controller
     {
         DB::transaction(function () use ($request, $question) {
             $question->update([
-                ...$request->safe()->only(['topic_id', 'difficulty', 'question_text', 'explanation']),
+                ...$request->safe()->only(['topic_id', 'difficulty', 'question_text', 'explanation', 'source']),
                 ...$this->practiceFields($request),
                 'is_active' => $request->boolean('is_active'),
             ]);

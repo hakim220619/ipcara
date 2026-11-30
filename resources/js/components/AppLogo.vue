@@ -10,7 +10,7 @@ import AppLogoIcon from '@/components/AppLogoIcon.vue';
     </div>
     <div class="ml-1 grid flex-1 text-left text-sm">
         <span class="mb-0.5 truncate leading-tight font-bold tracking-wide"
-            >IPCARA</span
+            >SERUNI-IPC</span
         >
         <span
             class="text-sidebar-foreground/60 truncate text-[10px] leading-tight"

@@ -11,7 +11,7 @@ export type TestQuestion = {
 import { router } from '@inertiajs/vue3';
 import { ChevronLeft, ChevronRight, Clock, Send } from '@lucide/vue';
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
-import GlowCard from '@/components/ipcara/GlowCard.vue';
+import GlowCard from '@/components/seruni-ipc/GlowCard.vue';
 import { Button } from '@/components/ui/button';
 import {
     Dialog,
@@ -32,7 +32,7 @@ const props = defineProps<{
     submitUrl: string;
 }>();
 
-const storageKey = `ipcara:${props.label}:${props.attemptId}`;
+const storageKey = `seruni-ipc:${props.label}:${props.attemptId}`;
 const answers = ref<Record<number, number>>({});
 const current = ref(0);
 const confirmOpen = ref(false);

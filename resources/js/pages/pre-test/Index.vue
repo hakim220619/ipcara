@@ -9,7 +9,7 @@ import {
     PlayCircle,
 } from '@lucide/vue';
 import { ref } from 'vue';
-import GlowCard from '@/components/ipcara/GlowCard.vue';
+import GlowCard from '@/components/seruni-ipc/GlowCard.vue';
 import { Button } from '@/components/ui/button';
 import {
     index as preTestIndex,

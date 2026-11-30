@@ -22,7 +22,7 @@ class MateriTest extends TestCase
         parent::setUp();
 
         $this->seed(DatabaseSeeder::class);
-        $this->mahasiswa = User::query()->where('email', 'mahasiswa@ipcara.test')->firstOrFail();
+        $this->mahasiswa = User::query()->where('email', 'mahasiswa@seruni-ipc.test')->firstOrFail();
 
         $this->actingAs($this->mahasiswa)->post(route('pre-test.start'));
         $this->post(route('pre-test.submit'), ['answers' => []]);

@@ -1,4 +1,4 @@
-# IPCARA
+# SERUNI-IPC
 
 **Infection Prevention and Control Adaptive Recommendation App** — aplikasi pembelajaran adaptif berbasis web untuk mahasiswa keperawatan (proyek tesis).
 
@@ -12,7 +12,7 @@ login → pre-test → analisis kemampuan per topik → rekomendasi materi (dasa
 
 1. Buat database MySQL:
    ```sql
-   CREATE DATABASE ipcara CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+   CREATE DATABASE seruni_ipc CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
    ```
 2. Isi kredensial di `.env` (`DB_USERNAME`, `DB_PASSWORD`).
 3. Install dependensi dan jalankan migrasi + data contoh:
@@ -25,15 +25,15 @@ login → pre-test → analisis kemampuan per topik → rekomendasi materi (dasa
    ```bash
    composer run dev
    ```
-   Dengan Laravel Herd, aplikasi juga bisa dibuka di `http://ipcara.test`.
+   Dengan Laravel Herd, aplikasi juga bisa dibuka di `http://seruni-ipc.test`.
 
 ## Akun contoh (dari seeder)
 
 | Peran | Email | Password |
 |---|---|---|
-| Admin | admin@ipcara.test | password |
-| Dosen | dosen@ipcara.test | password |
-| Mahasiswa | mahasiswa@ipcara.test | password |
+| Admin | admin@seruni-ipc.test | password |
+| Dosen | dosen@seruni-ipc.test | password |
+| Mahasiswa | mahasiswa@seruni-ipc.test | password |
 
 ## Struktur database
 

@@ -12,13 +12,13 @@ import {
     Sparkles,
     UserPen,
 } from '@lucide/vue';
-import BarChart from '@/components/ipcara/BarChart.vue';
-import GlowCard from '@/components/ipcara/GlowCard.vue';
-import LineChart from '@/components/ipcara/LineChart.vue';
+import BarChart from '@/components/seruni-ipc/BarChart.vue';
+import GlowCard from '@/components/seruni-ipc/GlowCard.vue';
+import LineChart from '@/components/seruni-ipc/LineChart.vue';
 import ModuleTimeline, {
     type TimelineStep,
-} from '@/components/ipcara/ModuleTimeline.vue';
-import ProgressBar from '@/components/ipcara/ProgressBar.vue';
+} from '@/components/seruni-ipc/ModuleTimeline.vue';
+import ProgressBar from '@/components/seruni-ipc/ProgressBar.vue';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { dashboard } from '@/routes';

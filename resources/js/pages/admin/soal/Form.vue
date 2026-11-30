@@ -2,9 +2,9 @@
 import { Head, Link, useForm } from '@inertiajs/vue3';
 import { ArrowLeft, CheckCircle2, Save } from '@lucide/vue';
 import { computed, watch } from 'vue';
-import FormSelect from '@/components/ipcara/FormSelect.vue';
-import FormTextarea from '@/components/ipcara/FormTextarea.vue';
-import GlowCard from '@/components/ipcara/GlowCard.vue';
+import FormSelect from '@/components/seruni-ipc/FormSelect.vue';
+import FormTextarea from '@/components/seruni-ipc/FormTextarea.vue';
+import GlowCard from '@/components/seruni-ipc/GlowCard.vue';
 import InputError from '@/components/InputError.vue';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -22,6 +22,7 @@ type QuestionData = {
     difficulty: string;
     question_text: string;
     explanation: string | null;
+    source: string | null;
     is_active: boolean;
     in_pre_test: boolean;
     in_post_test: boolean;
@@ -65,6 +66,7 @@ const form = useForm({
     difficulty: props.question?.difficulty ?? 'sedang',
     question_text: props.question?.question_text ?? '',
     explanation: props.question?.explanation ?? '',
+    source: props.question?.source ?? '',
     options: props.question?.options ?? ['', '', '', ''],
     correct_option: props.question?.correct_option ?? 0,
     is_active: props.question?.is_active ?? true,
@@ -280,6 +282,19 @@ function submit() {
                         :invalid="!!form.errors.explanation"
                     />
                     <InputError :message="form.errors.explanation" />
+                </GlowCard>
+
+                <GlowCard
+                    title="Sumber Referensi"
+                    subtitle="Rujukan isi soal, ditampilkan bersama pembahasan"
+                >
+                    <FormTextarea
+                        v-model="form.source"
+                        :rows="2"
+                        placeholder="Contoh: Permenkes RI No. 27 Tahun 2017; WHO Guidelines on Hand Hygiene in Health Care (2009)."
+                        :invalid="!!form.errors.source"
+                    />
+                    <InputError :message="form.errors.source" />
                 </GlowCard>
             </div>
 

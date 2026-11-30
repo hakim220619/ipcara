@@ -29,8 +29,9 @@ class LearningReport
         $preTopics = $pre?->abilityAssessments()->pluck('score', 'topic_id') ?? collect();
         $postTopics = $post?->topicScoresFromAnswers() ?? collect();
 
+        // Topik yang diujikan di pre-test/post-test, termasuk yang materinya belum dipublikasikan.
         $topics = Topic::query()
-            ->where('is_published', true)
+            ->whereHas('questions.tests', fn ($q) => $q->whereIn('kind', [Test::KIND_PRE_TEST, Test::KIND_POST_TEST]))
             ->orderBy('order')
             ->get(['id', 'code', 'title'])
             ->map(fn (Topic $t) => [

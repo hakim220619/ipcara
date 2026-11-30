@@ -12,20 +12,20 @@ class DatabaseSeeder extends Seeder
         User::factory()->create([
             'name' => 'Administrator',
             'username' => 'admin',
-            'email' => 'admin@ipcara.test',
+            'email' => 'admin@seruni-ipc.test',
             'role' => 'admin',
         ]);
 
         User::factory()->create([
             'name' => 'Mahasiswa Contoh',
             'username' => 'mahasiswa',
-            'email' => 'mahasiswa@ipcara.test',
+            'email' => 'mahasiswa@seruni-ipc.test',
             'role' => 'mahasiswa',
             'nim' => '2024001',
             'semester' => 3,
             'program_studi' => 'Keperawatan',
         ]);
 
-        $this->call([PpiSeeder::class, PostTestSeeder::class, PracticeSeeder::class, DemoSeeder::class]);
+        $this->call([PpiSeeder::class, PreTestSeeder::class, PostTestSeeder::class, PracticeSeeder::class, ReferenceSeeder::class, DemoSeeder::class]);
     }
 }

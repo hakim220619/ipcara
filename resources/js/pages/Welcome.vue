@@ -7,9 +7,9 @@ import {
     ShieldPlus,
     Target,
 } from '@lucide/vue';
-import BarChart from '@/components/ipcara/BarChart.vue';
-import GlowCard from '@/components/ipcara/GlowCard.vue';
-import ModuleTimeline from '@/components/ipcara/ModuleTimeline.vue';
+import BarChart from '@/components/seruni-ipc/BarChart.vue';
+import GlowCard from '@/components/seruni-ipc/GlowCard.vue';
+import ModuleTimeline from '@/components/seruni-ipc/ModuleTimeline.vue';
 import { Button } from '@/components/ui/button';
 import { dashboard, login, register } from '@/routes';
 
@@ -74,7 +74,7 @@ const demoTimeline = [
                     >
                         <ShieldPlus class="size-5" />
                     </div>
-                    <span class="text-lg font-bold tracking-wide">IPCARA</span>
+                    <span class="text-lg font-bold tracking-wide">SERUNI-IPC</span>
                 </div>
                 <nav class="flex items-center gap-2 text-sm">
                     <Button v-if="$page.props.auth.user" as-child>
@@ -96,7 +96,7 @@ const demoTimeline = [
             >
                 <img
                     src="/images/hero-perawat.webp"
-                    alt="Perawat menggunakan aplikasi IPCARA di tablet"
+                    alt="Perawat menggunakan aplikasi SERUNI-IPC di tablet"
                     width="960"
                     height="768"
                     class="mx-auto w-full max-w-lg lg:max-w-none"
@@ -109,7 +109,7 @@ const demoTimeline = [
                     <h1
                         class="text-primary glow-text text-5xl font-extrabold tracking-tight sm:text-6xl"
                     >
-                        IPCARA
+                        SERUNI-IPC
                     </h1>
                     <p class="text-xl font-semibold sm:text-2xl">
                         Infection Prevention and Control
@@ -168,7 +168,7 @@ const demoTimeline = [
 
             <section class="py-8">
                 <GlowCard
-                    title="Alur Belajar IPCARA"
+                    title="Alur Belajar SERUNI-IPC"
                     subtitle="Login → Pre-Test → Analisis → Rekomendasi → Belajar → Latihan → Remedial → Post-Test → Dashboard"
                 >
                     <ol
@@ -207,7 +207,7 @@ const demoTimeline = [
         <footer
             class="text-muted-foreground mx-auto w-full max-w-6xl px-4 py-6 text-center text-xs sm:px-6"
         >
-            IPCARA · Aplikasi pembelajaran berbasis web · Pencegahan dan
+            SERUNI-IPC · Aplikasi pembelajaran berbasis web · Pencegahan dan
             Pengendalian Infeksi
         </footer>
     </div>

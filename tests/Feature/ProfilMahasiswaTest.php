@@ -70,7 +70,7 @@ class ProfilMahasiswaTest extends TestCase
 
         auth()->logout();
 
-        $this->post(route('login.store'), ['email' => 'MAHASISWA@ipcara.test', 'password' => 'password'])
+        $this->post(route('login.store'), ['email' => 'MAHASISWA@seruni-ipc.test', 'password' => 'password'])
             ->assertSessionHasNoErrors();
         $this->assertAuthenticated();
 
@@ -94,7 +94,7 @@ class ProfilMahasiswaTest extends TestCase
                 ->where('auth.user.nim', '2024101')
                 ->where('auth.user.semester', 3)
                 ->where('auth.user.username', 'aisyah_putri')
-                ->where('auth.user.email', 'demo1@demo.ipcara.test')
+                ->where('auth.user.email', 'demo1@demo.seruni-ipc.test')
                 ->missing('auth.user.password'));
     }
 
@@ -107,7 +107,7 @@ class ProfilMahasiswaTest extends TestCase
             ->patch(route('profile.update'), [
                 'name' => 'Aisyah Putri',
                 'username' => 'aisyah',
-                'email' => 'demo1@demo.ipcara.test',
+                'email' => 'demo1@demo.seruni-ipc.test',
                 'semester' => 4,
                 'nim' => '9999999',
             ])
@@ -122,7 +122,7 @@ class ProfilMahasiswaTest extends TestCase
             ->patch(route('profile.update'), [
                 'name' => 'Aisyah Putri',
                 'username' => 'budi_santoso',
-                'email' => 'demo1@demo.ipcara.test',
+                'email' => 'demo1@demo.seruni-ipc.test',
             ])
             ->assertSessionHasErrors(['username', 'semester']);
     }

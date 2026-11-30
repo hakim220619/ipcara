@@ -10,10 +10,10 @@ import {
     TriangleAlert,
 } from '@lucide/vue';
 import { computed, ref } from 'vue';
-import GlowCard from '@/components/ipcara/GlowCard.vue';
+import GlowCard from '@/components/seruni-ipc/GlowCard.vue';
 import LatihanQuestion, {
     type LatihanQuestionData,
-} from '@/components/ipcara/LatihanQuestion.vue';
+} from '@/components/seruni-ipc/LatihanQuestion.vue';
 import { index as materiIndex, show as materiShow } from '@/routes/materi';
 import { start as practiceStart } from '@/routes/materi/latihan';
 import { index as postTestIndex } from '@/routes/post-test';

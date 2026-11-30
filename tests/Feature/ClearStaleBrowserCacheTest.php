@@ -16,9 +16,9 @@ class ClearStaleBrowserCacheTest extends TestCase
         $this->get('https://contoh.ngrok-free.dev/login')
             ->assertOk()
             ->assertHeader('Clear-Site-Data', '"cache"')
-            ->assertCookie('ipcara_cache_reset', '1', false);
+            ->assertCookie('seruni_ipc_cache_reset', '1', false);
 
-        $this->withUnencryptedCookie('ipcara_cache_reset', '1')
+        $this->withUnencryptedCookie('seruni_ipc_cache_reset', '1')
             ->get('https://contoh.ngrok-free.dev/login')
             ->assertOk()
             ->assertHeaderMissing('Clear-Site-Data');

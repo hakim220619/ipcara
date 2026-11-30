@@ -1,6 +1,6 @@
 {
-    "name": "IPCARA - Infection Prevention and Control Adaptive Recommendation App",
-    "short_name": "IPCARA",
+    "name": "SERUNI-IPC - Infection Prevention and Control Adaptive Recommendation App",
+    "short_name": "SERUNI-IPC",
     "description": "Aplikasi pembelajaran adaptif Pencegahan dan Pengendalian Infeksi untuk mahasiswa keperawatan.",
     "start_url": "/dashboard",
     "display": "standalone",

@@ -44,8 +44,25 @@ class AbilityAssessment extends Model
 
         return match (true) {
             $score < 60 => ['level' => 'rendah', 'recommended_material_level' => 'dasar', 'recommended' => true],
-            $score < 80 => ['level' => 'sedang', 'recommended_material_level' => 'menengah', 'recommended' => true],
+            $score < 100 => ['level' => 'sedang', 'recommended_material_level' => 'menengah', 'recommended' => true],
             default => ['level' => 'tinggi', 'recommended_material_level' => 'lanjut', 'recommended' => false],
+        };
+    }
+
+    /**
+     * Dimensi yang perlu diperkuat: dimensi dianggap dikuasai bila semua soalnya dijawab benar.
+     *
+     * @param  array<string, array{correct: int, total: int}>  $dimensions
+     * @return 'pengetahuan'|'keterampilan'|'keduanya'|null
+     */
+    public static function focusFor(array $dimensions): ?string
+    {
+        $weak = collect($dimensions)->filter(fn (array $d) => $d['total'] > 0 && $d['correct'] < $d['total'])->keys();
+
+        return match (true) {
+            $weak->count() > 1 => 'keduanya',
+            $weak->count() === 1 => $weak->first(),
+            default => null,
         };
     }
 

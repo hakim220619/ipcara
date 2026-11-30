@@ -1,14 +1,14 @@
 <script setup lang="ts">
-import { Head, router, useForm } from '@inertiajs/vue3';
-import { Pencil, Plus, Save, Trash2 } from '@lucide/vue';
-import { computed, ref } from 'vue';
-import ConfirmDialog from '@/components/ipcara/ConfirmDialog.vue';
-import FormSelect from '@/components/ipcara/FormSelect.vue';
-import GlowCard from '@/components/ipcara/GlowCard.vue';
-import InputError from '@/components/InputError.vue';
-import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
-import { Checkbox } from '@/components/ui/checkbox';
+import { Head, router, useForm } from "@inertiajs/vue3";
+import { Pencil, Plus, Save, Trash2 } from "@lucide/vue";
+import { computed, ref } from "vue";
+import ConfirmDialog from "@/components/seruni-ipc/ConfirmDialog.vue";
+import FormSelect from "@/components/seruni-ipc/FormSelect.vue";
+import GlowCard from "@/components/seruni-ipc/GlowCard.vue";
+import InputError from "@/components/InputError.vue";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import {
     Dialog,
     DialogContent,
@@ -16,19 +16,19 @@ import {
     DialogFooter,
     DialogHeader,
     DialogTitle,
-} from '@/components/ui/dialog';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import { dashboard as adminDashboard } from '@/routes/admin';
+} from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { dashboard as adminDashboard } from "@/routes/admin";
 import {
     destroy as criteriaDestroy,
     index as criteriaIndex,
     store as criteriaStore,
     update as criteriaUpdate,
-} from '@/routes/admin/criteria';
-import { update as settingsUpdate } from '@/routes/admin/settings';
+} from "@/routes/admin/criteria";
+import { update as settingsUpdate } from "@/routes/admin/settings";
 
-type Level = 'rendah' | 'sedang' | 'tinggi';
+type Level = "rendah" | "sedang" | "tinggi";
 
 type Criterion = {
     id: number;
@@ -36,7 +36,7 @@ type Criterion = {
     label: string;
     min_score: number;
     max_score: number;
-    recommended_material_level: 'dasar' | 'menengah' | 'lanjut';
+    recommended_material_level: "dasar" | "menengah" | "lanjut";
     is_recommended: boolean;
     description: string | null;
 };
@@ -49,41 +49,41 @@ const props = defineProps<{
 defineOptions({
     layout: {
         breadcrumbs: [
-            { title: 'Dashboard Admin', href: adminDashboard() },
-            { title: 'Kriteria Penilaian', href: criteriaIndex() },
+            { title: "Dashboard Admin", href: adminDashboard() },
+            { title: "Kriteria Penilaian", href: criteriaIndex() },
         ],
     },
 });
 
 const levelColor: Record<Level, string> = {
-    rendah: 'var(--color-destructive)',
-    sedang: 'var(--color-warning)',
-    tinggi: 'var(--color-success)',
+    rendah: "var(--color-destructive)",
+    sedang: "var(--color-warning)",
+    tinggi: "var(--color-success)",
 };
 
 const allLevels: { value: Level; label: string }[] = [
-    { value: 'rendah', label: 'Rendah' },
-    { value: 'sedang', label: 'Sedang' },
-    { value: 'tinggi', label: 'Tinggi' },
+    { value: "rendah", label: "Rendah" },
+    { value: "sedang", label: "Sedang" },
+    { value: "tinggi", label: "Tinggi" },
 ];
 
 const materialLevels = [
-    { value: 'dasar', label: 'Dasar' },
-    { value: 'menengah', label: 'Menengah' },
-    { value: 'lanjut', label: 'Lanjut' },
+    { value: "dasar", label: "Dasar" },
+    { value: "menengah", label: "Menengah" },
+    { value: "lanjut", label: "Lanjut" },
 ];
 
 const editing = ref<Criterion | null>(null);
 const formOpen = ref(false);
 
 const form = useForm({
-    level: 'rendah' as Level,
-    label: '',
+    level: "rendah" as Level,
+    label: "",
     min_score: 0 as number | string,
     max_score: 0 as number | string,
-    recommended_material_level: 'dasar',
+    recommended_material_level: "dasar",
     is_recommended: true,
-    description: '',
+    description: "",
 });
 
 const availableLevels = computed(() =>
@@ -98,7 +98,7 @@ function openCreate() {
     editing.value = null;
     form.reset();
     form.clearErrors();
-    form.level = availableLevels.value[0]?.value ?? 'rendah';
+    form.level = availableLevels.value[0]?.value ?? "rendah";
     formOpen.value = true;
 }
 
@@ -111,7 +111,7 @@ function openEdit(c: Criterion) {
     form.max_score = c.max_score;
     form.recommended_material_level = c.recommended_material_level;
     form.is_recommended = c.is_recommended;
-    form.description = c.description ?? '';
+    form.description = c.description ?? "";
     formOpen.value = true;
 }
 
@@ -247,8 +247,8 @@ const formatScore = (n: number) =>
                                         "
                                         >{{
                                             c.is_recommended
-                                                ? 'Direkomendasikan'
-                                                : 'Tidak'
+                                                ? "Direkomendasikan"
+                                                : "Tidak"
                                         }}</Badge
                                     >
                                 </td>
@@ -283,8 +283,8 @@ const formatScore = (n: number) =>
                                     class="text-muted-foreground py-10 text-center"
                                 >
                                     Belum ada kriteria. Sistem memakai kriteria
-                                    bawaan (Rendah &lt; 60, Sedang 60–79, Tinggi
-                                    ≥ 80).
+                                    bawaan (Rendah &lt; 60, Sedang 60–99, Tinggi
+                                    100).
                                 </td>
                             </tr>
                         </tbody>
@@ -341,7 +341,7 @@ const formatScore = (n: number) =>
             <DialogContent class="sm:max-w-lg">
                 <DialogHeader>
                     <DialogTitle>{{
-                        editing ? 'Ubah Kriteria' : 'Tambah Kriteria'
+                        editing ? "Ubah Kriteria" : "Tambah Kriteria"
                     }}</DialogTitle>
                     <DialogDescription
                         >Rentang nilai tidak boleh bertabrakan dengan kriteria

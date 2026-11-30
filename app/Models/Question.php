@@ -10,8 +10,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 
 #[Fillable([
-    'topic_id', 'material_id', 'indicator_id', 'practice_role', 'type', 'difficulty', 'question_text',
-    'image_path', 'explanation', 'points', 'is_active', 'created_by',
+    'topic_id', 'material_id', 'indicator_id', 'practice_role', 'type', 'difficulty', 'dimension', 'question_text',
+    'image_path', 'explanation', 'source', 'points', 'is_active', 'created_by',
 ])]
 class Question extends Model
 {

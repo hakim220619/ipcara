@@ -2,10 +2,10 @@
 import { Head, Link, router } from '@inertiajs/vue3';
 import { Pencil, Plus, Search, Trash2 } from '@lucide/vue';
 import { computed, ref, watch } from 'vue';
-import ConfirmDialog from '@/components/ipcara/ConfirmDialog.vue';
-import FormSelect from '@/components/ipcara/FormSelect.vue';
-import GlowCard from '@/components/ipcara/GlowCard.vue';
-import Pagination from '@/components/ipcara/Pagination.vue';
+import ConfirmDialog from '@/components/seruni-ipc/ConfirmDialog.vue';
+import FormSelect from '@/components/seruni-ipc/FormSelect.vue';
+import GlowCard from '@/components/seruni-ipc/GlowCard.vue';
+import Pagination from '@/components/seruni-ipc/Pagination.vue';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';

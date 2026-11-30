@@ -14,7 +14,7 @@ use Random\Randomizer;
 
 /**
  * Data sementara: mahasiswa contoh beserta hasil pre-test untuk uji coba dashboard admin.
- * Semua akun memakai email @demo.ipcara.test dan password "password".
+ * Semua akun memakai email @demo.seruni-ipc.test dan password "password".
  */
 class DemoSeeder extends Seeder
 {
@@ -41,7 +41,7 @@ class DemoSeeder extends Seeder
 
         foreach ($students as $i => [$name, $nim, $accuracy]) {
             $user = User::query()->firstOrCreate(
-                ['email' => 'demo'.($i + 1).'@demo.ipcara.test'],
+                ['email' => 'demo'.($i + 1).'@demo.seruni-ipc.test'],
                 [
                     'name' => $name,
                     'username' => Str::slug($name, '_'),

@@ -3,6 +3,7 @@ import { Head, Link, router } from '@inertiajs/vue3';
 import {
     Award,
     ArrowLeft,
+    BookMarked,
     ArrowRight,
     CheckCircle2,
     PenLine,
@@ -10,7 +11,7 @@ import {
     RotateCcw,
 } from '@lucide/vue';
 import { computed, nextTick, onMounted, ref } from 'vue';
-import GlowCard from '@/components/ipcara/GlowCard.vue';
+import GlowCard from '@/components/seruni-ipc/GlowCard.vue';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { dashboard } from '@/routes';
@@ -34,6 +35,7 @@ const props = defineProps<{
         type: 'teks' | 'video' | 'kasus';
         summary: string | null;
         content: string | null;
+        references: string[] | null;
         video_url: string | null;
         topic: { id: number; title: string; code: string };
     };
@@ -197,9 +199,35 @@ const typeLabel = {
             <article
                 v-if="material.content"
                 ref="article"
-                class="[&_h2]:text-primary [&_a]:text-primary text-sm leading-relaxed [&_a]:underline [&_h2]:mt-5 [&_h2]:text-lg [&_h2]:font-semibold [&_h3]:mt-4 [&_h3]:font-semibold [&_img]:my-3 [&_img]:rounded-xl [&_ol]:mt-2 [&_ol]:list-decimal [&_ol]:pl-5 [&_p]:mt-2 [&_ul]:mt-2 [&_ul]:list-disc [&_ul]:pl-5"
+                class="[&_h2]:text-primary [&_a]:text-primary text-sm leading-relaxed [&_a]:underline [&_h2]:mt-5 [&_h2]:text-lg [&_h2]:font-semibold [&_h3]:mt-4 [&_h3]:font-semibold [&_img]:my-3 [&_img]:rounded-xl [&_ol]:mt-2 [&_ol]:list-decimal [&_ol]:pl-5 [&_p]:mt-2 [&_sup]:text-primary [&_sup]:ml-0.5 [&_sup]:font-semibold [&_ul]:mt-2 [&_ul]:list-disc [&_ul]:pl-5"
                 v-html="material.content"
             />
+
+            <!-- Daftar pustaka: nomor sesuai angka superscript di konten -->
+            <section
+                v-if="material.references?.length"
+                aria-labelledby="daftar-pustaka"
+                class="border-t pt-4"
+            >
+                <h2
+                    id="daftar-pustaka"
+                    class="text-muted-foreground flex items-center gap-2 text-xs font-semibold tracking-wide uppercase"
+                >
+                    <BookMarked class="size-4" /> Daftar Pustaka
+                </h2>
+                <ol class="mt-2 flex flex-col gap-1.5">
+                    <li
+                        v-for="(reference, i) in material.references"
+                        :key="i"
+                        class="text-muted-foreground flex gap-2 text-xs leading-relaxed"
+                    >
+                        <span class="text-primary w-4 shrink-0 font-semibold"
+                            >{{ i + 1 }}.</span
+                        >
+                        <span>{{ reference }}</span>
+                    </li>
+                </ol>
+            </section>
 
             <!-- Latihan materi -->
             <div

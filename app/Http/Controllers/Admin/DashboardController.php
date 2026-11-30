@@ -34,7 +34,9 @@ class DashboardController extends Controller
             'count' => $attempts->filter(fn (TestAttempt $a) => AbilityAssessment::classify((float) $a->score, $criteria)['level'] === $c->level)->count(),
         ]);
 
+        // Hanya topik yang diujikan di pre-test.
         $topicAverages = Topic::query()
+            ->whereHas('questions.tests', fn ($q) => $q->where('kind', Test::KIND_PRE_TEST))
             ->orderBy('order')
             ->get(['id', 'title'])
             ->map(fn (Topic $t) => [

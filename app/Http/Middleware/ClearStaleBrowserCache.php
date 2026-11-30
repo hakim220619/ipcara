@@ -9,13 +9,13 @@ use Symfony\Component\HttpFoundation\Response;
 
 /**
  * Saat aplikasi dibagikan lewat tunnel (ngrok), browser yang pernah menerima
- * redirect 301 lama (mis. ke ipcara.test) menyimpannya secara permanen.
+ * redirect 301 lama (mis. ke seruni-ipc.test) menyimpannya secara permanen.
  * Header Clear-Site-Data meminta browser mengosongkan cache domain tersebut,
  * sekali per browser (ditandai cookie), sehingga redirect lama ikut terhapus.
  */
 class ClearStaleBrowserCache
 {
-    private const COOKIE = 'ipcara_cache_reset';
+    private const COOKIE = 'seruni_ipc_cache_reset';
 
     private const TUNNEL_HOSTS = ['.ngrok-free.dev', '.ngrok-free.app', '.ngrok.app', '.ngrok.io'];
 

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Head, Link } from '@inertiajs/vue3';
+import { Head, Link } from "@inertiajs/vue3";
 import {
     ArrowRight,
     Award,
@@ -9,17 +9,19 @@ import {
     Lightbulb,
     Sparkles,
     XCircle,
-} from '@lucide/vue';
-import { computed } from 'vue';
-import GlowCard from '@/components/ipcara/GlowCard.vue';
-import ProgressBar from '@/components/ipcara/ProgressBar.vue';
-import StatRing from '@/components/ipcara/StatRing.vue';
-import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
-import { index as materiIndex, show as materiShow } from '@/routes/materi';
-import { result as preTestResult } from '@/routes/pre-test';
+} from "@lucide/vue";
+import { computed } from "vue";
+import GlowCard from "@/components/seruni-ipc/GlowCard.vue";
+import ProgressBar from "@/components/seruni-ipc/ProgressBar.vue";
+import StatRing from "@/components/seruni-ipc/StatRing.vue";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { index as materiIndex, show as materiShow } from "@/routes/materi";
+import { result as preTestResult } from "@/routes/pre-test";
 
-type Level = 'rendah' | 'sedang' | 'tinggi';
+type Level = "rendah" | "sedang" | "tinggi";
+type Focus = "pengetahuan" | "keterampilan" | "keduanya" | null;
+type Tally = { correct: number; total: number };
 
 const props = defineProps<{
     result: {
@@ -43,6 +45,8 @@ const props = defineProps<{
         percent: number;
         level: Level;
         recommended: boolean;
+        dimensions: { pengetahuan?: Tally; keterampilan?: Tally } | null;
+        focus: Focus;
         category_note: string | null;
         start_material: { title: string; slug: string } | null;
     }[];
@@ -57,21 +61,21 @@ const props = defineProps<{
 
 defineOptions({
     layout: {
-        breadcrumbs: [{ title: 'Hasil Pre-Test', href: preTestResult() }],
+        breadcrumbs: [{ title: "Hasil Pre-Test", href: preTestResult() }],
     },
 });
 
 const levelColor: Record<Level, string> = {
-    rendah: 'var(--color-destructive)',
-    sedang: 'var(--color-warning)',
-    tinggi: 'var(--color-success)',
+    rendah: "var(--color-destructive)",
+    sedang: "var(--color-warning)",
+    tinggi: "var(--color-success)",
 };
 
 const levelMeta = computed(() => {
     const meta: Record<Level, { label: string; color: string }> = {
-        rendah: { label: 'Rendah', color: levelColor.rendah },
-        sedang: { label: 'Sedang', color: levelColor.sedang },
-        tinggi: { label: 'Tinggi', color: levelColor.tinggi },
+        rendah: { label: "Rendah", color: levelColor.rendah },
+        sedang: { label: "Sedang", color: levelColor.sedang },
+        tinggi: { label: "Tinggi", color: levelColor.tinggi },
     };
     props.criteria.forEach((c) => (meta[c.level].label = c.label));
     return meta;
@@ -86,39 +90,39 @@ const recommendedTopics = computed(() =>
         .sort((a, b) => a.percent - b.percent),
 );
 
-// Rencana belajar adaptif: <60% perlu dipelajari, 60–79% perlu penguatan, ≥80% sudah dikuasai.
+// Rencana belajar adaptif per topik (5 soal): 0–2 benar perlu dipelajari, 3–4 benar perlu penguatan, 5/5 sudah dikuasai.
 const planGroups = computed(() =>
     (
         [
             {
-                level: 'rendah',
-                title: 'Perlu Dipelajari',
-                rule: 'Nilai < 60%',
-                hint: 'Prioritas utama. Pelajari dari materi dasar.',
+                level: "rendah",
+                title: "Perlu Dipelajari",
+                rule: "Benar 0–2 dari 5",
+                hint: "Prioritas utama. Materi penguatan + soal remedial.",
                 icon: BookOpen,
-                box: 'border-rose-500/40 bg-rose-500/5',
-                chip: 'bg-rose-500 text-white',
-                text: 'text-rose-600 dark:text-rose-400',
+                box: "border-rose-500/40 bg-rose-500/5",
+                chip: "bg-rose-500 text-white",
+                text: "text-rose-600 dark:text-rose-400",
             },
             {
-                level: 'sedang',
-                title: 'Perlu Penguatan',
-                rule: 'Nilai 60–79%',
-                hint: 'Prioritas berikutnya. Perkuat pada materi menengah.',
+                level: "sedang",
+                title: "Perlu Penguatan",
+                rule: "Benar 3–4 dari 5",
+                hint: "Prioritas berikutnya. Materi penguatan singkat.",
                 icon: Lightbulb,
-                box: 'border-amber-500/40 bg-amber-500/5',
-                chip: 'bg-amber-500 text-white',
-                text: 'text-amber-600 dark:text-amber-400',
+                box: "border-amber-500/40 bg-amber-500/5",
+                chip: "bg-amber-500 text-white",
+                text: "text-amber-600 dark:text-amber-400",
             },
             {
-                level: 'tinggi',
-                title: 'Sudah Dikuasai',
-                rule: 'Nilai ≥ 80%',
-                hint: 'Tidak menjadi prioritas. Boleh dibaca untuk pendalaman.',
+                level: "tinggi",
+                title: "Sudah Dikuasai",
+                rule: "Benar 5 dari 5",
+                hint: "Langsung lanjut ke materi berikutnya.",
                 icon: CheckCircle2,
-                box: 'border-emerald-500/40 bg-emerald-500/5',
-                chip: 'bg-emerald-500 text-white',
-                text: 'text-emerald-600 dark:text-emerald-400',
+                box: "border-emerald-500/40 bg-emerald-500/5",
+                chip: "bg-emerald-500 text-white",
+                text: "text-emerald-600 dark:text-emerald-400",
             },
         ] as const
     ).map((group) => ({
@@ -128,6 +132,51 @@ const planGroups = computed(() =>
             .sort((a, b) => a.percent - b.percent),
     })),
 );
+
+// Status kompetensi dari profil pengetahuan dan keterampilan.
+const focusMeta: Record<
+    NonNullable<Focus> | "dikuasai",
+    { label: string; hint: string; class: string }
+> = {
+    dikuasai: {
+        label: "Dikuasai",
+        hint: "Pengetahuan dan keterampilan sudah baik.",
+        class: "bg-emerald-500/10 text-emerald-700",
+    },
+    pengetahuan: {
+        label: "Penguatan pengetahuan",
+        hint: "Materi penguatan pengetahuan.",
+        class: "bg-amber-500/10 text-amber-700",
+    },
+    keterampilan: {
+        label: "Penguatan keterampilan",
+        hint: "Simulasi/kasus tindakan.",
+        class: "bg-sky-500/10 text-sky-700",
+    },
+    keduanya: {
+        label: "Penguatan keduanya",
+        hint: "Materi penguatan + simulasi/kasus tindakan.",
+        class: "bg-rose-500/10 text-rose-700",
+    },
+};
+
+const topicStatus = (topic: { focus: Focus; dimensions: unknown }) =>
+    topic.dimensions ? focusMeta[topic.focus ?? "dikuasai"] : null;
+
+const tally = (value?: Tally) =>
+    value ? `${value.correct}/${value.total}` : "-";
+
+const dimensionTotal = (dimension: "pengetahuan" | "keterampilan") => {
+    const rows = props.topics
+        .map((t) => t.dimensions?.[dimension])
+        .filter((d): d is Tally => !!d);
+    return rows.length
+        ? tally({
+              correct: rows.reduce((sum, d) => sum + d.correct, 0),
+              total: rows.reduce((sum, d) => sum + d.total, 0),
+          })
+        : "-";
+};
 
 const priorityNumber = (topicId: number) =>
     recommendedTopics.value.findIndex((t) => t.id === topicId) + 1;
@@ -233,7 +282,7 @@ const formatPercent = (value: number) => `${formatNumber(value)}%`;
                                 class="size-5"
                             />
                             <XCircle v-else class="size-5" />
-                            {{ result.is_passed ? 'Tuntas' : 'Belum tuntas' }}
+                            {{ result.is_passed ? "Tuntas" : "Belum tuntas" }}
                         </p>
                         <p
                             class="text-muted-foreground mt-1 flex items-center gap-1 text-xs"
@@ -252,12 +301,18 @@ const formatPercent = (value: number) => `${formatNumber(value)}%`;
                 subtitle="Nilai tiap topik 0–100 dan persentasenya, beserta total seluruh topik"
             >
                 <div class="overflow-x-auto">
-                    <table class="w-full min-w-[560px] text-sm">
+                    <table class="w-full min-w-[760px] text-sm">
                         <thead>
                             <tr
                                 class="text-muted-foreground border-b text-left text-xs"
                             >
                                 <th class="py-2 pr-3 font-medium">Topik</th>
+                                <th class="py-2 pr-3 text-center font-medium">
+                                    Pengetahuan
+                                </th>
+                                <th class="py-2 pr-3 text-center font-medium">
+                                    Keterampilan
+                                </th>
                                 <th class="py-2 pr-3 text-center font-medium">
                                     Benar
                                 </th>
@@ -267,7 +322,8 @@ const formatPercent = (value: number) => `${formatNumber(value)}%`;
                                 <th class="w-40 py-2 pr-3 font-medium">
                                     Persentase
                                 </th>
-                                <th class="py-2 font-medium">Kategori</th>
+                                <th class="py-2 pr-3 font-medium">Kategori</th>
+                                <th class="py-2 font-medium">Status</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -283,6 +339,12 @@ const formatPercent = (value: number) => `${formatNumber(value)}%`;
                                         class="mt-1 text-[10px]"
                                         >Direkomendasikan</Badge
                                     >
+                                </td>
+                                <td class="py-3 pr-3 text-center tabular-nums">
+                                    {{ tally(topic.dimensions?.pengetahuan) }}
+                                </td>
+                                <td class="py-3 pr-3 text-center tabular-nums">
+                                    {{ tally(topic.dimensions?.keterampilan) }}
                                 </td>
                                 <td
                                     class="text-muted-foreground py-3 pr-3 text-center tabular-nums"
@@ -320,7 +382,7 @@ const formatPercent = (value: number) => `${formatNumber(value)}%`;
                                         >
                                     </div>
                                 </td>
-                                <td class="py-3">
+                                <td class="py-3 pr-3">
                                     <span
                                         class="text-xs font-medium"
                                         :style="{
@@ -331,12 +393,29 @@ const formatPercent = (value: number) => `${formatNumber(value)}%`;
                                         }}</span
                                     >
                                 </td>
+                                <td class="py-3">
+                                    <span
+                                        v-if="topicStatus(topic)"
+                                        class="inline-flex rounded-full px-2 py-0.5 text-[11px] font-medium whitespace-nowrap"
+                                        :class="topicStatus(topic)?.class"
+                                        >{{ topicStatus(topic)?.label }}</span
+                                    >
+                                    <span v-else class="text-muted-foreground"
+                                        >-</span
+                                    >
+                                </td>
                             </tr>
                         </tbody>
                         <tfoot>
                             <tr class="bg-secondary/60 font-semibold">
                                 <td class="rounded-l-xl px-3 py-3">
                                     Total Keseluruhan
+                                </td>
+                                <td class="py-3 pr-3 text-center tabular-nums">
+                                    {{ dimensionTotal("pengetahuan") }}
+                                </td>
+                                <td class="py-3 pr-3 text-center tabular-nums">
+                                    {{ dimensionTotal("keterampilan") }}
                                 </td>
                                 <td class="py-3 pr-3 text-center tabular-nums">
                                     {{ result.correct }}/{{ result.total }}
@@ -369,7 +448,7 @@ const formatPercent = (value: number) => `${formatNumber(value)}%`;
                                         >
                                     </div>
                                 </td>
-                                <td class="rounded-r-xl py-3 pr-3">
+                                <td class="py-3 pr-3">
                                     <span
                                         class="text-xs"
                                         :style="{
@@ -381,6 +460,7 @@ const formatPercent = (value: number) => `${formatNumber(value)}%`;
                                         }}</span
                                     >
                                 </td>
+                                <td class="rounded-r-xl py-3"></td>
                             </tr>
                         </tfoot>
                     </table>
@@ -414,7 +494,7 @@ const formatPercent = (value: number) => `${formatNumber(value)}%`;
                         <p
                             class="text-2xl font-bold text-rose-600 tabular-nums dark:text-rose-400"
                         >
-                            {{ countByLevel('rendah') }}
+                            {{ countByLevel("rendah") }}
                         </p>
                         <p
                             class="text-muted-foreground text-[11px] leading-tight"
@@ -426,7 +506,7 @@ const formatPercent = (value: number) => `${formatNumber(value)}%`;
                         <p
                             class="text-2xl font-bold text-amber-600 tabular-nums dark:text-amber-400"
                         >
-                            {{ countByLevel('sedang') }}
+                            {{ countByLevel("sedang") }}
                         </p>
                         <p
                             class="text-muted-foreground text-[11px] leading-tight"
@@ -438,7 +518,7 @@ const formatPercent = (value: number) => `${formatNumber(value)}%`;
                         <p
                             class="text-2xl font-bold text-emerald-600 tabular-nums dark:text-emerald-400"
                         >
-                            {{ countByLevel('tinggi') }}
+                            {{ countByLevel("tinggi") }}
                         </p>
                         <p
                             class="text-muted-foreground text-[11px] leading-tight"
@@ -473,8 +553,9 @@ const formatPercent = (value: number) => `${formatNumber(value)}%`;
                     class="bg-accent text-accent-foreground flex items-start gap-3 rounded-xl p-4 text-sm"
                 >
                     <Sparkles class="mt-0.5 size-4 shrink-0" />
-                    Luar biasa! Semua topik sudah dikuasai (≥ 80%). Tidak ada
-                    topik prioritas; materi tetap dapat dibuka untuk pendalaman.
+                    Luar biasa! Semua topik sudah dikuasai (5/5 benar). Tidak
+                    ada topik prioritas; materi tetap dapat dibuka untuk
+                    pendalaman.
                 </div>
 
                 <Button
@@ -493,8 +574,8 @@ const formatPercent = (value: number) => `${formatNumber(value)}%`;
                     >
                         {{
                             recommendedTopics.length
-                                ? 'Mulai dari Prioritas 1'
-                                : 'Lihat Materi'
+                                ? "Mulai dari Prioritas 1"
+                                : "Lihat Materi"
                         }}
                         <ArrowRight />
                     </Link>
@@ -558,15 +639,36 @@ const formatPercent = (value: number) => `${formatNumber(value)}%`;
                                     >{{ formatPercent(topic.percent) }}</span
                                 >
                             </div>
+                            <p
+                                v-if="topicStatus(topic) && topic.focus"
+                                class="text-xs"
+                            >
+                                <span
+                                    class="rounded-full px-2 py-0.5 font-medium"
+                                    :class="topicStatus(topic)?.class"
+                                    >{{ topicStatus(topic)?.label }}</span
+                                >
+                                <span class="text-muted-foreground">
+                                    · {{ topicStatus(topic)?.hint }}</span
+                                >
+                            </p>
+                            <p
+                                v-if="
+                                    !topic.start_material && topic.recommended
+                                "
+                                class="text-muted-foreground text-xs italic"
+                            >
+                                Materi topik ini belum tersedia.
+                            </p>
                             <Link
                                 v-if="topic.start_material"
                                 :href="materiShow(topic.start_material.slug)"
                                 class="text-muted-foreground hover:text-primary inline-flex items-center gap-1 text-xs"
                             >
                                 {{
-                                    group.level === 'tinggi'
-                                        ? 'Pendalaman (opsional):'
-                                        : 'Mulai dari:'
+                                    group.level === "tinggi"
+                                        ? "Pendalaman (opsional):"
+                                        : "Mulai dari:"
                                 }}
                                 <span class="font-medium">{{
                                     topic.start_material.title

@@ -145,7 +145,9 @@ class PreTestController extends Controller
         $recommended = Recommendation::query()
             ->whereIn('ability_assessment_id', $attempt->abilityAssessments->pluck('id'))
             ->with('material:id,title,slug')
+            ->orderBy('priority')
             ->get()
+            ->unique('topic_id')
             ->keyBy('topic_id');
         $firstMaterials = Material::query()
             ->where('is_published', true)
