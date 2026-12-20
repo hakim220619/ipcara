@@ -36,6 +36,9 @@ class UserRequest extends FormRequest
             'nim' => ['nullable', 'string', 'max:30', Rule::unique('users', 'nim')->ignore($user)],
             'semester' => ['nullable', 'integer', 'between:1,14'],
             'program_studi' => ['nullable', 'string', 'max:100'],
+            'jenis_kelamin' => ['nullable', Rule::in(['L', 'P'])],
+            'usia' => ['nullable', 'integer', 'between:15,80'],
+            'no_hp' => ['nullable', 'string', 'regex:/^\+?[0-9]{8,15}$/'],
             'password' => [$user ? 'nullable' : 'required', 'string', Password::defaults(), 'confirmed'],
         ];
     }
@@ -66,6 +69,8 @@ class UserRequest extends FormRequest
             'name' => 'nama',
             'nim' => 'NIM',
             'program_studi' => 'program studi',
+            'jenis_kelamin' => 'jenis kelamin',
+            'no_hp' => 'nomor HP',
         ];
     }
 }

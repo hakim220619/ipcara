@@ -21,6 +21,9 @@ use Illuminate\Support\Facades\DB;
  * Ronde remedial (3 soal): 3/3 → mastery · 2/3 → penguatan · 0–1/3 → baca ulang materi lalu ronde utama.
  *
  * Soal tiap ronde memakai varian berbeda dari ronde sebelumnya tetapi menguji indikator yang sama.
+ *
+ * Materi tanpa varian penguatan/remedial (alur 13 komponen: 1 soal pengertian + 1 soal kasus per modul):
+ * semua benar → mastery; selain itu → remedial loop: baca ulang materi lalu ulangi soal yang sama.
  * Hasil latihan disimpan terpisah dan tidak memengaruhi nilai pre-test maupun post-test.
  */
 class MasteryPractice
@@ -30,6 +33,22 @@ class MasteryPractice
     public static function hasPractice(Material $material): bool
     {
         return $material->practiceQuestions()->where('practice_role', 'utama')->exists();
+    }
+
+    /**
+     * Materi memiliki soal varian untuk ronde penguatan/remedial.
+     */
+    public static function hasVariants(Material $material): bool
+    {
+        return $material->practiceQuestions()->whereIn('practice_role', ['penguatan', 'remedial'])->exists();
+    }
+
+    /**
+     * Jumlah soal pada ronde tertentu untuk materi ini.
+     */
+    public function roundSize(Material $material, string $round): int
+    {
+        return $this->pickQuestions($material, $round, collect())->count();
     }
 
     public function current(User $user, Material $material): ?MaterialPracticeAttempt
@@ -129,7 +148,7 @@ class MasteryPractice
             $total = count($attempt->question_ids);
             $correct = $attempt->answers()->where('is_correct', true)->count();
             $score = $total > 0 ? round($correct / $total * 100, 2) : 0;
-            $outcome = $this->outcome($attempt->round, $correct, $total);
+            $outcome = $this->outcome($attempt->round, $correct, $total, self::hasVariants($attempt->material));
 
             $attempt->update([
                 'status' => 'completed',
@@ -181,10 +200,14 @@ class MasteryPractice
         });
     }
 
-    public function outcome(string $round, int $correct, int $total): string
+    public function outcome(string $round, int $correct, int $total, bool $hasVariants = true): string
     {
         if ($total > 0 && $correct === $total) {
             return 'mastery';
+        }
+
+        if (! $hasVariants) {
+            return 'remedial';
         }
 
         return match ($round) {
@@ -221,12 +244,18 @@ class MasteryPractice
      */
     private function pickQuestions(Material $material, string $round, Collection $focus): Collection
     {
-        $pool = $material->practiceQuestions()
-            ->where('practice_role', $round)
+        $query = fn (string $role) => $material->practiceQuestions()
+            ->where('practice_role', $role)
             ->with('indicator:id,order')
             ->get()
             ->sortBy(fn (Question $q) => [$q->indicator?->order ?? 99, $q->id])
             ->values();
+        $pool = $query($round);
+
+        // Tanpa soal varian, ronde penguatan/remedial mengulang soal utama.
+        if ($pool->isEmpty() && $round !== 'utama') {
+            $pool = $query('utama');
+        }
 
         if ($round === 'penguatan') {
             // Utamakan indikator yang belum dikuasai, lalu lengkapi dengan indikator lain.

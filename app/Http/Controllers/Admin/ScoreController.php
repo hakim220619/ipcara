@@ -54,6 +54,7 @@ class ScoreController extends Controller
                     'total_points' => $summary['total_points'],
                     'max_points' => $summary['max_points'],
                     'percent' => (float) $a->score,
+                    'attitude_score' => $a->attitude_score,
                     'is_passed' => $a->is_passed,
                     'level' => $level,
                     'level_label' => $labels[$level] ?? ucfirst($level),

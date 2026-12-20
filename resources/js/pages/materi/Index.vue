@@ -1,25 +1,11 @@
 <script setup lang="ts">
-import { Head, Link, usePage } from '@inertiajs/vue3';
-import {
-    ArrowRight,
-    BookOpen,
-    Check,
-    ClipboardCheck,
-    FileText,
-    Hand,
-    Lock,
-    PlayCircle,
-    ShieldCheck,
-    Shirt,
-    Sparkles,
-    Stethoscope,
-    Trash2,
-    Trophy,
-    Video,
-    Wind,
-} from '@lucide/vue';
+import { Head, Link, router, usePage } from '@inertiajs/vue3';
+import { Check, ClipboardCheck, Lock, PlayCircle, Trophy } from '@lucide/vue';
 import { computed } from 'vue';
+import ModuleLogo from '@/components/seruni-ipc/ModuleLogo.vue';
+import { moduleGradient, moduleSoft, moduleTheme } from '@/lib/moduleTheme';
 import { index as materiIndex, show as materiShow } from '@/routes/materi';
+import { start as practiceStart } from '@/routes/materi/latihan';
 import {
     index as postTestIndex,
     result as postTestResult,
@@ -42,6 +28,7 @@ type TopicItem = {
     title: string;
     description: string | null;
     recommended: boolean;
+    supplementary: boolean;
     category: 'rendah' | 'sedang' | 'tinggi' | null;
     materials: MaterialItem[];
 };
@@ -97,10 +84,6 @@ function isDone(m: MaterialItem) {
     );
 }
 
-function isActive(m: MaterialItem) {
-    return !isDone(m) && m.status !== 'belum';
-}
-
 const practiceNote: Record<MaterialItem['mastery'], string> = {
     belum: 'lanjutkan ke latihan',
     penguatan: 'perlu penguatan',
@@ -112,25 +95,24 @@ function topicDone(topic: TopicItem) {
     return topic.materials.filter(isDone).length;
 }
 
-const topicIcon: Record<string, unknown> = {
-    'PPI-01': ShieldCheck,
-    'PPI-02': Hand,
-    'PPI-03': Shirt,
-    'PPI-04': Wind,
-    'PPI-05': Trash2,
-};
-const palette = [
-    'var(--color-chart-1)',
-    'var(--color-chart-2)',
-    'var(--color-chart-3)',
-    'var(--color-chart-4)',
-    'var(--color-chart-5)',
-];
+function startPractice(slug: string) {
+    router.post(practiceStart.url(slug));
+}
 
-// Kategori hasil pre-test (adaptive learning).
+// Kategori hasil pre-test (adaptive learning); modul tanpa soal langsung = materi wajib pelengkap.
+const pelengkapMeta = {
+    label: 'Wajib pelengkap',
+    class: 'bg-sky-500/10 text-sky-600 dark:text-sky-400',
+};
+const badge = (topic: TopicItem) =>
+    topic.category
+        ? categoryMeta[topic.category]
+        : topic.supplementary && topic.recommended
+          ? pelengkapMeta
+          : null;
 const categoryMeta = {
     rendah: {
-        label: 'Perlu dipelajari',
+        label: 'Prioritas belajar',
         class: 'bg-rose-500/10 text-rose-600 dark:text-rose-400',
     },
     sedang: {
@@ -142,9 +124,6 @@ const categoryMeta = {
         class: 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400',
     },
 };
-
-const typeIcon = { teks: FileText, video: Video, kasus: Stethoscope };
-const typeLabel = { teks: 'Bacaan', video: 'Video', kasus: 'Studi kasus' };
 </script>
 
 <template>
@@ -169,7 +148,8 @@ const typeLabel = { teks: 'Bacaan', video: 'Video', kasus: 'Studi kasus' };
                             >Hebat, perjalanan belajarmu tuntas!</template
                         >
                         <template v-else-if="postTest.unlocked"
-                            >Semua materi selesai. Saatnya post-test!</template
+                            >Semua materi wajib tuntas. Saatnya
+                            post-test!</template
                         >
                         <template v-else-if="postTest.completed === 0"
                             >Yuk, mulai belajar hari ini!</template
@@ -241,7 +221,7 @@ const typeLabel = { teks: 'Bacaan', video: 'Video', kasus: 'Studi kasus' };
                         <p class="font-semibold">
                             {{ postTest.completed }} / {{ postTest.total }}
                         </p>
-                        <p class="text-white/75">materi tuntas</p>
+                        <p class="text-white/75">materi wajib tuntas</p>
                         <p
                             v-if="!postTest.unlocked"
                             class="mt-1 inline-flex items-center gap-1 text-xs text-white/75"
@@ -253,165 +233,110 @@ const typeLabel = { teks: 'Bacaan', video: 'Video', kasus: 'Studi kasus' };
             </div>
         </section>
 
-        <!-- Kartu topik -->
-        <section class="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-            <article
-                v-for="(topic, ti) in topics"
-                :key="topic.id"
-                class="bg-card glow-card flex flex-col gap-4 rounded-2xl border p-5 transition hover:-translate-y-0.5 hover:shadow-lg"
-                :class="
-                    topic.category === 'rendah'
-                        ? 'border-rose-500/50'
-                        : topic.category === 'sedang'
-                          ? 'border-amber-500/50'
-                          : ''
-                "
+        <!-- Rekomendasi pembelajaran: kartu modul -->
+        <section class="flex flex-col gap-3">
+            <div>
+                <h2 class="text-xl font-bold">Rekomendasi Pembelajaran Anda</h2>
+                <p class="text-muted-foreground text-sm">
+                    Urutan disesuaikan dengan hasil pre-test: modul prioritas,
+                    lalu materi wajib pelengkap.
+                </p>
+            </div>
+            <div
+                class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5"
             >
-                <div class="flex items-start gap-3">
-                    <div
-                        class="flex size-12 shrink-0 items-center justify-center rounded-2xl"
-                        :style="{
-                            backgroundColor: `color-mix(in oklab, ${palette[ti % palette.length]} 16%, transparent)`,
-                            color: palette[ti % palette.length],
-                        }"
-                    >
-                        <component
-                            :is="topicIcon[topic.code] ?? BookOpen"
-                            class="size-6"
-                        />
-                    </div>
-                    <div class="min-w-0 flex-1">
-                        <div class="flex items-center justify-between gap-2">
-                            <h2 class="leading-tight font-semibold">
-                                {{ topic.title }}
-                            </h2>
-                            <span
-                                v-if="
-                                    topicDone(topic) ===
-                                        topic.materials.length &&
-                                    topic.materials.length
-                                "
-                                class="text-success inline-flex shrink-0 items-center gap-1 text-xs font-medium"
-                                ><Check class="size-3.5" /> Tuntas</span
-                            >
-                            <span
-                                v-else-if="topic.category"
-                                class="inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium"
-                                :class="categoryMeta[topic.category].class"
-                                ><Sparkles
-                                    v-if="topic.category !== 'tinggi'"
-                                    class="size-3"
-                                />{{ categoryMeta[topic.category].label }}</span
-                            >
-                        </div>
-                        <p
-                            v-if="topic.description"
-                            class="text-muted-foreground mt-1 line-clamp-2 text-xs"
-                        >
-                            {{ topic.description }}
-                        </p>
-                    </div>
-                </div>
-
-                <!-- Langkah materi -->
-                <ol class="flex flex-col">
-                    <li
-                        v-for="(m, mi) in topic.materials"
-                        :key="m.id"
-                        class="relative"
-                    >
+                <article
+                    v-for="(topic, ti) in topics"
+                    :key="topic.id"
+                    class="glow-card group relative flex flex-col items-center gap-3 overflow-hidden rounded-2xl border-2 p-4 pt-5 text-center transition hover:-translate-y-0.5 hover:shadow-lg"
+                    :style="{
+                        background: `linear-gradient(180deg, ${moduleSoft(topic.code, 22)}, white 62%)`,
+                    }"
+                    :class="
+                        topic.category === 'rendah'
+                            ? 'border-rose-300'
+                            : topic.supplementary && topic.recommended
+                              ? 'border-sky-300'
+                              : 'border-slate-200'
+                    "
+                >
+                    <span
+                        class="absolute inset-x-0 top-0 h-1.5"
+                        :style="{ background: moduleGradient(topic.code) }"
+                        aria-hidden="true"
+                    ></span>
+                    <div class="flex min-h-5 w-full items-start justify-end">
                         <span
-                            v-if="mi < topic.materials.length - 1"
-                            class="absolute top-9 left-[15px] h-[calc(100%-1.5rem)] w-0.5"
-                            :class="isDone(m) ? 'bg-success/60' : 'bg-border'"
-                            aria-hidden="true"
-                        ></span>
-                        <Link
-                            :href="materiShow(m.slug)"
-                            class="group hover:bg-secondary/60 flex items-center gap-3 rounded-xl py-2 pr-2 transition"
-                        >
-                            <span
-                                class="relative z-10 flex size-8 shrink-0 items-center justify-center rounded-full border-2 text-xs font-semibold transition"
-                                :class="
-                                    isDone(m)
-                                        ? 'bg-success border-success text-white'
-                                        : isActive(m)
-                                          ? 'border-primary text-primary bg-card'
-                                          : 'bg-card text-muted-foreground group-hover:border-primary/60'
-                                "
-                            >
-                                <Check v-if="isDone(m)" class="size-4" />
-                                <template v-else>{{ mi + 1 }}</template>
-                            </span>
-                            <span class="min-w-0 flex-1">
-                                <span
-                                    class="group-hover:text-primary block truncate text-sm font-medium"
-                                    >{{ m.title }}</span
-                                >
-                                <span
-                                    class="text-muted-foreground inline-flex items-center gap-1 text-xs"
-                                >
-                                    <component
-                                        :is="typeIcon[m.type]"
-                                        class="size-3"
-                                    />
-                                    {{ typeLabel[m.type] }}
-                                    <template v-if="isDone(m) && m.has_practice"
-                                        >·
-                                        <span class="text-success"
-                                            >mastery</span
-                                        ></template
-                                    >
-                                    <template v-else-if="m.status === 'selesai'"
-                                        >·
-                                        <span
-                                            :class="
-                                                m.mastery === 'remedial'
-                                                    ? 'text-destructive'
-                                                    : 'text-warning'
-                                            "
-                                            >{{ practiceNote[m.mastery] }}</span
-                                        ></template
-                                    >
-                                    <template v-else-if="m.status === 'sedang'"
-                                        >·
-                                        <span class="text-primary"
-                                            >sedang dipelajari</span
-                                        ></template
-                                    >
-                                </span>
-                            </span>
-                            <ArrowRight
-                                class="text-muted-foreground group-hover:text-primary size-4 shrink-0 opacity-0 transition group-hover:opacity-100"
-                            />
-                        </Link>
-                    </li>
-                </ol>
-
-                <div class="mt-auto flex flex-col gap-1.5">
-                    <div
-                        class="text-muted-foreground flex justify-between text-xs"
-                    >
-                        <span>Progres topik</span>
-                        <span class="tabular-nums"
-                            >{{ topicDone(topic) }}/{{
+                            v-if="
+                                topicDone(topic) === topic.materials.length &&
                                 topic.materials.length
-                            }}</span
+                            "
+                            class="text-success inline-flex items-center gap-0.5 text-[11px] font-semibold"
+                            ><Check class="size-3" /> Tuntas</span
+                        >
+                        <span
+                            v-else-if="badge(topic)"
+                            class="rounded-full px-1.5 py-0.5 text-[10px] font-semibold"
+                            :class="badge(topic)?.class"
+                            >{{ badge(topic)?.label }}</span
                         >
                     </div>
-                    <div
-                        class="bg-secondary h-1.5 overflow-hidden rounded-full"
+                    <ModuleLogo
+                        :code="topic.code"
+                        :size="76"
+                        :title="topic.title"
+                        class="drop-shadow-[0_6px_10px_rgba(30,136,229,0.25)] transition group-hover:scale-105"
+                    />
+                    <h3
+                        class="min-h-10 text-sm leading-tight font-extrabold"
+                        :style="{ color: moduleTheme(topic.code).to }"
                     >
-                        <div
-                            class="h-full rounded-full transition-all duration-700"
-                            :style="{
-                                width: `${topic.materials.length ? (topicDone(topic) / topic.materials.length) * 100 : 0}%`,
-                                backgroundColor: palette[ti % palette.length],
-                            }"
-                        ></div>
+                        {{ topic.title }}
+                    </h3>
+                    <div
+                        v-if="topic.materials[0]"
+                        class="mt-auto grid w-full grid-cols-2 gap-1.5"
+                    >
+                        <Link
+                            :href="materiShow(topic.materials[0].slug)"
+                            class="rounded-lg px-1.5 py-1.5 text-[11px] font-semibold text-white shadow-sm transition hover:brightness-110"
+                            :style="{ background: moduleGradient(topic.code) }"
+                            >Materi Modul</Link
+                        >
+                        <button
+                            type="button"
+                            class="rounded-lg px-1.5 py-1.5 text-[11px] font-semibold transition"
+                            :class="
+                                topic.materials[0].status === 'selesai' &&
+                                topic.materials[0].has_practice
+                                    ? 'bg-white shadow-sm hover:brightness-95'
+                                    : 'cursor-not-allowed bg-slate-100 text-slate-400'
+                            "
+                            :style="
+                                topic.materials[0].status === 'selesai' &&
+                                topic.materials[0].has_practice
+                                    ? {
+                                          color: moduleTheme(topic.code).to,
+                                          boxShadow: `inset 0 0 0 1.5px ${moduleTheme(topic.code).from}`,
+                                      }
+                                    : undefined
+                            "
+                            :disabled="
+                                topic.materials[0].status !== 'selesai' ||
+                                !topic.materials[0].has_practice
+                            "
+                            :title="
+                                topic.materials[0].status === 'selesai'
+                                    ? practiceNote[topic.materials[0].mastery]
+                                    : 'Baca materi modul terlebih dahulu'
+                            "
+                            @click="startPractice(topic.materials[0].slug)"
+                        >
+                            Latihan Soal
+                        </button>
                     </div>
-                </div>
-            </article>
+                </article>
+            </div>
         </section>
 
         <div

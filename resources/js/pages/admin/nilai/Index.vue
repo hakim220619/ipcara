@@ -42,6 +42,7 @@ type AttemptRow = {
     total_points: number;
     max_points: number;
     percent: number;
+    attitude_score: number | null;
     is_passed: boolean;
     level: Level;
     level_label: string;
@@ -322,10 +323,10 @@ function confirmDelete() {
                                     {{ fmt(a.percent) }}%
                                 </p>
                                 <p
-                                    class="text-xs font-medium"
-                                    :style="{ color: levelColor[a.level] }"
+                                    v-if="a.attitude_score !== null"
+                                    class="text-muted-foreground text-xs"
                                 >
-                                    {{ a.level_label }}
+                                    Sikap ASPS {{ a.attitude_score }}/170
                                 </p>
                             </td>
                             <td class="py-3 pr-3">

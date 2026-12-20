@@ -37,6 +37,7 @@ class MaterialController extends Controller
             ->keyBy('topic_id');
 
         $recommendedMaterialIds = $user->recommendations()->pluck('material_id')->unique();
+        $requiredTopicIds = $user->recommendations()->pluck('topic_id')->unique();
         $practiceMaterialIds = Question::query()->where('practice_role', 'utama')->where('is_active', true)->distinct()->pluck('material_id');
 
         $topics = Topic::query()
@@ -46,12 +47,15 @@ class MaterialController extends Controller
             ->get()
             ->map(fn (Topic $topic) => [
                 'id' => $topic->id,
+                'order' => $topic->order,
                 'code' => $topic->code,
                 'title' => $topic->title,
                 'description' => $topic->description,
                 'score' => isset($assessments[$topic->id]) ? (float) $assessments[$topic->id]->score : null,
-                'recommended' => isset($assessments[$topic->id]) && $assessments[$topic->id]->isRecommended(),
-                // Kategori adaptive learning dari pre-test: rendah = perlu dipelajari, sedang = perlu penguatan, tinggi = sudah dikuasai.
+                // Modul wajib: prioritas belajar (ada jawaban salah di pre-test) atau materi wajib pelengkap.
+                'recommended' => $requiredTopicIds->contains($topic->id),
+                'supplementary' => $topic->is_supplementary,
+                // Kategori dari pre-test: rendah = prioritas belajar, tinggi = sudah dikuasai; null = tidak diukur langsung.
                 'category' => $assessments[$topic->id]->level ?? null,
                 'materials' => $topic->materials->map(fn (Material $m) => [
                     'id' => $m->id,
@@ -64,8 +68,10 @@ class MaterialController extends Controller
                     'recommended' => $recommendedMaterialIds->contains($m->id),
                 ]),
             ])
-            ->sortBy(fn (array $t) => [$t['recommended'] ? 0 : 1, $t['recommended'] ? $t['score'] : 0])
-            ->map(fn (array $t) => Arr::except($t, 'score'))
+            // Urutan alur: modul prioritas, lalu materi wajib pelengkap, lalu modul yang sudah dikuasai (urut M1–M13);
+            // modul penutup (Kewaspadaan Transmisi) selalu paling akhir.
+            ->sortBy(fn (array $t) => [$t['code'] === Topic::CLOSING_CODE ? 1 : 0, $t['recommended'] ? ($t['supplementary'] ? 1 : 0) : 2, $t['order']])
+            ->map(fn (array $t) => Arr::except($t, ['score', 'order']))
             ->values();
 
         return Inertia::render('materi/Index', [
@@ -171,7 +177,8 @@ class MaterialController extends Controller
             'attempts' => $progress->practice_attempts,
             'last_score' => $progress->last_practice_score !== null ? (float) $progress->last_practice_score : null,
             'in_progress' => $this->practice->current($user, $material) !== null,
-            'next_round' => $this->practice->nextRound($user, $material),
+            'next_round' => $nextRound = $this->practice->nextRound($user, $material),
+            'next_count' => $this->practice->roundSize($material, $nextRound),
             'last_attempt_id' => $latest?->id,
         ];
     }

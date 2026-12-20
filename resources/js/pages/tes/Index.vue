@@ -3,7 +3,6 @@ import { Head, Link } from '@inertiajs/vue3';
 import {
     ArrowRight,
     Award,
-    BookOpen,
     CheckCircle2,
     ChevronDown,
     ClipboardCheck,
@@ -11,6 +10,8 @@ import {
     PenLine,
     Trophy,
 } from '@lucide/vue';
+import ModuleLogo from '@/components/seruni-ipc/ModuleLogo.vue';
+import { moduleSoft, moduleTheme } from '@/lib/moduleTheme';
 import { show as materiShow } from '@/routes/materi';
 import {
     result as practiceResult,
@@ -38,7 +39,7 @@ type PracticeItem = {
 
 const props = defineProps<{
     preTest: { done: boolean; score: number | null };
-    latihan: { title: string; materials: PracticeItem[] }[];
+    latihan: { code: string; title: string; materials: PracticeItem[] }[];
     postTest: {
         completed: number;
         total: number;
@@ -167,31 +168,27 @@ function practiceLabel(m: PracticeItem) {
                 <details
                     v-for="topic in latihan"
                     :key="topic.title"
-                    class="group bg-card rounded-2xl border transition open:shadow-md"
+                    class="group overflow-hidden rounded-2xl border-2 bg-white transition open:shadow-md"
+                    :style="{
+                        borderColor: moduleSoft(topic.code, 45),
+                        background: `linear-gradient(90deg, ${moduleSoft(topic.code, 14)}, white 55%)`,
+                    }"
                 >
                     <summary
                         class="flex cursor-pointer list-none items-center gap-3 p-4 [&::-webkit-details-marker]:hidden"
                     >
+                        <ModuleLogo :code="topic.code" :size="48" />
                         <span
-                            class="flex size-9 shrink-0 items-center justify-center rounded-xl"
-                            :class="
-                                topicMastered(topic) === topic.materials.length
-                                    ? 'bg-success text-white'
-                                    : 'bg-secondary text-muted-foreground'
-                            "
+                            class="flex-1 text-base font-bold"
+                            :style="{ color: moduleTheme(topic.code).to }"
+                            >{{ topic.title }}</span
                         >
-                            <Award
-                                v-if="
-                                    topicMastered(topic) ===
-                                    topic.materials.length
-                                "
-                                class="size-4"
-                            />
-                            <BookOpen v-else class="size-4" />
-                        </span>
-                        <span class="flex-1 font-semibold">{{
-                            topic.title
-                        }}</span>
+                        <Award
+                            v-if="
+                                topicMastered(topic) === topic.materials.length
+                            "
+                            class="text-success size-5"
+                        />
                         <span class="text-muted-foreground text-sm tabular-nums"
                             >{{ topicMastered(topic) }}/{{
                                 topic.materials.length

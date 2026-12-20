@@ -23,6 +23,7 @@ class MateriTest extends TestCase
 
         $this->seed(DatabaseSeeder::class);
         $this->mahasiswa = User::query()->where('email', 'mahasiswa@seruni-ipc.test')->firstOrFail();
+        $this->mahasiswa->update(['pernah_pembelajaran_ppi' => true, 'pernah_praktik_rs' => false]);
 
         $this->actingAs($this->mahasiswa)->post(route('pre-test.start'));
         $this->post(route('pre-test.submit'), ['answers' => []]);
@@ -40,9 +41,10 @@ class MateriTest extends TestCase
                 ->has('stats', fn (Assert $stats) => $stats
                     ->where('preTestDone', true)
                     ->etc())
-                ->has('moduleCompletion', 5)
-                ->has('weeklyActivity', 7)
-                ->has('timeline', 5)
+                ->where('progress.total', 13)
+                ->has('materials', 13)
+                ->where('materials.0.status', 'belum')
+                ->whereNot('nextMaterial', null)
                 ->etc());
     }
 
@@ -54,8 +56,9 @@ class MateriTest extends TestCase
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->component('materi/Index')
-                ->has('topics', 5)
-                ->has('topics.0.materials', 3));
+                ->has('topics', 13)
+                ->where('topics.0.code', 'M1')
+                ->has('topics.0.materials', 1));
     }
 
     #[Test]
@@ -71,6 +74,12 @@ class MateriTest extends TestCase
                 ->where('material.id', $material->id)
                 ->where('progress.status', 'sedang')
                 ->missing('material.estimated_minutes')
+                // Sitasi angka kecil di teks (dinomori otomatis), gambar ilustrasi, dan daftar pustaka ringkas.
+                ->where('material.content', fn (string $html) => str_contains($html, '<sup>1</sup>')
+                    && str_contains($html, '/images/materi/rantai-infeksi.jpg')
+                    && ! str_contains($html, '{{cite'))
+                ->has('material.references', 13)
+                ->where('material.references.1', fn (string $ref) => str_contains($ref, 'Permenkes No. 27 Tahun 2017'))
                 ->etc());
 
         $this->assertDatabaseHas('learning_activities', [

@@ -24,6 +24,7 @@ class ProfileUpdateRequest extends FormRequest
             ...$this->profileRules($user->id),
             'username' => $this->usernameRules($user->id, required: $isMahasiswa),
             'semester' => $this->semesterRules(required: $isMahasiswa),
+            ...($isMahasiswa ? $this->identityRules() : []),
         ];
     }
 }

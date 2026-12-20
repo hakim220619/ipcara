@@ -38,6 +38,9 @@ type UserRow = {
     nim: string | null;
     semester: number | null;
     program_studi: string | null;
+    jenis_kelamin: 'L' | 'P' | null;
+    usia: number | null;
+    no_hp: string | null;
     pre_test_score: number | null;
     is_self: boolean;
     created_at: string | null;
@@ -98,6 +101,9 @@ const form = useForm({
     nim: '',
     semester: '' as number | string,
     program_studi: 'Keperawatan',
+    jenis_kelamin: '' as string,
+    usia: '' as number | string,
+    no_hp: '',
     password: '',
     password_confirmation: '',
 });
@@ -122,6 +128,9 @@ function openEdit(u: UserRow) {
     form.nim = u.nim ?? '';
     form.semester = u.semester ?? '';
     form.program_studi = u.program_studi ?? '';
+    form.jenis_kelamin = u.jenis_kelamin ?? '';
+    form.usia = u.usia ?? '';
+    form.no_hp = u.no_hp ?? '';
     form.password = '';
     form.password_confirmation = '';
     formOpen.value = true;
@@ -454,6 +463,45 @@ const initials = (name: string) =>
                                 <InputError
                                     :message="form.errors.program_studi"
                                 />
+                            </div>
+                            <div class="grid grid-cols-2 gap-3">
+                                <div class="flex flex-col gap-2">
+                                    <Label for="jenis_kelamin"
+                                        >Jenis kelamin</Label
+                                    >
+                                    <FormSelect
+                                        id="jenis_kelamin"
+                                        v-model="form.jenis_kelamin"
+                                        placeholder="Pilih"
+                                        :options="[
+                                            { value: 'L', label: 'Laki-laki' },
+                                            { value: 'P', label: 'Perempuan' },
+                                        ]"
+                                    />
+                                    <InputError
+                                        :message="form.errors.jenis_kelamin"
+                                    />
+                                </div>
+                                <div class="flex flex-col gap-2">
+                                    <Label for="usia">Usia</Label>
+                                    <Input
+                                        id="usia"
+                                        v-model="form.usia"
+                                        type="number"
+                                        min="15"
+                                        max="80"
+                                    />
+                                    <InputError :message="form.errors.usia" />
+                                </div>
+                            </div>
+                            <div class="flex flex-col gap-2">
+                                <Label for="no_hp">No. HP / WhatsApp</Label>
+                                <Input
+                                    id="no_hp"
+                                    v-model="form.no_hp"
+                                    type="tel"
+                                />
+                                <InputError :message="form.errors.no_hp" />
                             </div>
                         </template>
                         <div class="flex flex-col gap-2">

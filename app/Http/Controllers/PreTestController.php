@@ -3,21 +3,18 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\SubmitPreTestRequest;
-use App\Models\AbilityAssessment;
 use App\Models\Material;
-use App\Models\Question;
-use App\Models\Recommendation;
-use App\Models\ScoreCriterion;
 use App\Models\Test;
 use App\Models\TestAttempt;
+use App\Models\Topic;
 use App\Models\User;
 use App\Services\PreTestGrader;
+use App\Support\Instrument;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Inertia\Inertia;
 use Inertia\Response;
-use Random\Engine\Mt19937;
-use Random\Randomizer;
 
 class PreTestController extends Controller
 {
@@ -29,27 +26,16 @@ class PreTestController extends Controller
             return to_route('pre-test.result');
         }
 
-        $questions = $test->questions()
-            ->where('is_active', true)
-            ->with('topic:id,title,order')
-            ->get(['questions.id', 'questions.topic_id']);
+        $composition = Instrument::composition($test);
 
         return Inertia::render('pre-test/Index', [
             'test' => [
                 'title' => $test->title,
                 'description' => $test->description,
                 'duration_minutes' => $test->duration_minutes,
-                'question_count' => $questions->count(),
-                'topics' => $questions
-                    ->groupBy('topic_id')
-                    ->map(fn ($group) => [
-                        'title' => $group->first()->topic->title,
-                        'order' => $group->first()->topic->order,
-                        'total' => $group->count(),
-                    ])
-                    ->sortBy('order')
-                    ->values()
-                    ->map(fn ($t) => ['title' => $t['title'], 'total' => $t['total']]),
+                'passing_score' => $test->passing_score,
+                'question_count' => $composition['knowledge_count'] + $composition['attitude_count'],
+                ...$composition,
             ],
             'inProgress' => $this->attempt($request->user(), $test, 'in_progress') !== null,
         ]);
@@ -85,15 +71,6 @@ class PreTestController extends Controller
             return to_route('pre-test.index');
         }
 
-        $questions = $test->questions()
-            ->where('is_active', true)
-            ->with(['options:id,question_id,label,option_text,order', 'topic:id,title'])
-            ->get();
-
-        if ($test->shuffle_questions) {
-            $questions = collect((new Randomizer(new Mt19937($attempt->id)))->shuffleArray($questions->all()));
-        }
-
         $deadline = $test->duration_minutes
             ? $attempt->started_at->copy()->addMinutes($test->duration_minutes)
             : null;
@@ -102,16 +79,7 @@ class PreTestController extends Controller
             'attemptId' => $attempt->id,
             'title' => $test->title,
             'deadline' => $deadline?->toIso8601String(),
-            'questions' => $questions->values()->map(fn (Question $q) => [
-                'id' => $q->id,
-                'text' => $q->question_text,
-                'topic' => $q->topic?->title,
-                'options' => $q->options->map(fn ($o) => [
-                    'id' => $o->id,
-                    'label' => $o->label,
-                    'text' => $o->option_text,
-                ]),
-            ]),
+            'questions' => Instrument::questions($test, $attempt),
         ]);
     }
 
@@ -139,55 +107,83 @@ class PreTestController extends Controller
             return to_route('pre-test.index');
         }
 
-        $summary = $attempt->load('abilityAssessments.topic:id,code,title,order')->scoreSummary();
-
-        // Titik awal belajar per topik: materi rekomendasi, atau materi pertama untuk topik yang sudah dikuasai.
-        $recommended = Recommendation::query()
-            ->whereIn('ability_assessment_id', $attempt->abilityAssessments->pluck('id'))
-            ->with('material:id,title,slug')
-            ->orderBy('priority')
-            ->get()
-            ->unique('topic_id')
-            ->keyBy('topic_id');
-        $firstMaterials = Material::query()
-            ->where('is_published', true)
-            ->orderBy('order')
-            ->get(['id', 'topic_id', 'title', 'slug'])
-            ->unique('topic_id')
-            ->keyBy('topic_id');
-        $criteria = ScoreCriterion::ordered();
-
-        $topics = collect($summary['topics'])->map(function (array $topic) use ($recommended, $firstMaterials, $criteria) {
-            $material = $recommended[$topic['id']]->material ?? $firstMaterials[$topic['id']] ?? null;
-
-            return [
-                ...$topic,
-                'category_note' => $criteria->firstWhere('level', $topic['level'])?->description,
-                'start_material' => $material ? ['title' => $material->title, 'slug' => $material->slug] : null,
-            ];
-        });
+        $modules = $this->modules($request->user(), $attempt);
 
         return Inertia::render('pre-test/Result', [
             'result' => [
                 'correct' => $attempt->correct_count,
                 'total' => $attempt->total_questions,
-                'total_points' => $summary['total_points'],
-                'max_points' => $summary['max_points'],
                 'percent' => (float) $attempt->score,
                 'passing_score' => $test->passing_score,
-                'is_passed' => $attempt->is_passed,
+                'is_passed' => (bool) $attempt->is_passed,
                 'duration_seconds' => $attempt->duration_seconds,
                 'finished_at' => $attempt->finished_at?->locale('id')->isoFormat('D MMMM YYYY, HH:mm'),
             ],
-            'topics' => $topics,
-            'criteria' => $criteria->map(fn (ScoreCriterion $c) => [
-                'level' => $c->level,
-                'label' => $c->label,
-                'min_score' => (float) $c->min_score,
-                'max_score' => (float) $c->max_score,
-            ]),
-            'overallLevel' => AbilityAssessment::classify((float) $attempt->score)['level'],
+            'attitude' => $attempt->attitudeSummary(),
+            'modules' => $modules->values(),
         ]);
+    }
+
+    /**
+     * Rencana belajar adaptif (langkah setelah hasil pre-test): modul prioritas, sudah dikuasai, dan wajib pelengkap.
+     */
+    public function plan(Request $request): Response|RedirectResponse
+    {
+        $attempt = $this->attempt($request->user(), $this->preTest(), 'completed');
+
+        if (! $attempt) {
+            return to_route('pre-test.index');
+        }
+
+        $modules = $this->modules($request->user(), $attempt);
+        $next = $modules->whereNotNull('priority')->sortBy('priority')->first();
+
+        return Inertia::render('pre-test/Rencana', [
+            'modules' => $modules->values(),
+            'next' => $next['material'] ?? null,
+            'isPassed' => (bool) $attempt->is_passed,
+        ]);
+    }
+
+    /**
+     * 13 modul beserta statusnya: prioritas belajar (ada jawaban salah), sudah dikuasai, atau materi wajib pelengkap.
+     *
+     * @return Collection<int, array<string, mixed>>
+     */
+    private function modules(User $user, TestAttempt $attempt): Collection
+    {
+        $assessments = $attempt->abilityAssessments()->get()->keyBy('topic_id');
+        $recommendations = $user->recommendations()->orderBy('priority')->get()->keyBy('topic_id');
+        $materials = Material::query()
+            ->where('is_published', true)
+            ->orderBy('order')
+            ->get(['id', 'topic_id', 'title', 'slug'])
+            ->unique('topic_id')
+            ->keyBy('topic_id');
+
+        return Topic::query()
+            ->where('is_published', true)
+            ->orderBy('order')
+            ->get(['id', 'code', 'title', 'is_supplementary'])
+            ->map(function (Topic $topic) use ($assessments, $recommendations, $materials) {
+                $assessment = $assessments[$topic->id] ?? null;
+                $material = $materials[$topic->id] ?? null;
+
+                return [
+                    'id' => $topic->id,
+                    'code' => $topic->code,
+                    'title' => $topic->title,
+                    'status' => match (true) {
+                        $assessment !== null => $assessment->isRecommended() ? 'prioritas' : 'dikuasai',
+                        $topic->is_supplementary => 'pelengkap',
+                        default => 'tidak_diukur',
+                    },
+                    'correct' => $assessment?->detail['correct'] ?? null,
+                    'total' => $assessment?->detail['total'] ?? null,
+                    'priority' => $recommendations[$topic->id]->priority ?? null,
+                    'material' => $material ? ['title' => $material->title, 'slug' => $material->slug] : null,
+                ];
+            });
     }
 
     private function preTest(): Test

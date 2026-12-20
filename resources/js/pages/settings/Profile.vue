@@ -1,8 +1,6 @@
 <script setup lang="ts">
 import { Form, Head, usePage } from '@inertiajs/vue3';
-/* @chisel-email-verification */
 import { Link } from '@inertiajs/vue3';
-/* @end-chisel-email-verification */
 import { computed } from 'vue';
 import ProfileController from '@/actions/App/Http/Controllers/Settings/ProfileController';
 import DeleteUser from '@/components/DeleteUser.vue';
@@ -12,9 +10,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { edit } from '@/routes/profile';
-/* @chisel-email-verification */
 import { send } from '@/routes/verification';
-/* @end-chisel-email-verification */
 
 defineOptions({
     layout: {
@@ -97,6 +93,56 @@ const isMahasiswa = computed(() => user.value.role === 'mahasiswa');
                 </div>
             </div>
 
+            <div v-if="isMahasiswa" class="grid gap-4 sm:grid-cols-3">
+                <div class="grid gap-2">
+                    <Label for="jenis_kelamin">Jenis kelamin</Label>
+                    <select
+                        id="jenis_kelamin"
+                        name="jenis_kelamin"
+                        class="border-input focus-visible:border-ring focus-visible:ring-ring/50 h-9 w-full rounded-md border bg-transparent px-3 text-sm shadow-xs outline-none focus-visible:ring-[3px]"
+                    >
+                        <option
+                            value="L"
+                            :selected="user.jenis_kelamin === 'L'"
+                        >
+                            Laki-laki
+                        </option>
+                        <option
+                            value="P"
+                            :selected="user.jenis_kelamin === 'P'"
+                        >
+                            Perempuan
+                        </option>
+                    </select>
+                    <InputError :message="errors.jenis_kelamin" />
+                </div>
+                <div class="grid gap-2">
+                    <Label for="usia">Usia (tahun)</Label>
+                    <Input
+                        id="usia"
+                        name="usia"
+                        type="number"
+                        min="15"
+                        max="80"
+                        :default-value="user.usia ?? undefined"
+                        placeholder="mis. 20"
+                    />
+                    <InputError :message="errors.usia" />
+                </div>
+                <div class="grid gap-2">
+                    <Label for="no_hp">No. HP / WhatsApp</Label>
+                    <Input
+                        id="no_hp"
+                        name="no_hp"
+                        type="tel"
+                        inputmode="tel"
+                        :default-value="user.no_hp ?? undefined"
+                        placeholder="08xxxxxxxxxx"
+                    />
+                    <InputError :message="errors.no_hp" />
+                </div>
+            </div>
+
             <div class="grid gap-2">
                 <Label for="username">Username</Label>
                 <Input
@@ -126,7 +172,6 @@ const isMahasiswa = computed(() => user.value.role === 'mahasiswa');
                 <InputError class="mt-2" :message="errors.email" />
             </div>
 
-            <!-- @chisel-email-verification -->
             <div v-if="page.props.mustVerifyEmail && !user.email_verified_at">
                 <p class="text-muted-foreground -mt-4 text-sm">
                     Your email address is unverified.
@@ -146,7 +191,6 @@ const isMahasiswa = computed(() => user.value.role === 'mahasiswa');
                     A new verification link has been sent to your email address.
                 </div>
             </div>
-            <!-- @end-chisel-email-verification -->
 
             <div class="flex items-center gap-4">
                 <Button :disabled="processing" data-test="update-profile-button"

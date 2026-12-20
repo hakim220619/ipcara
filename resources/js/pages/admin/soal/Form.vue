@@ -18,7 +18,11 @@ import {
 
 type QuestionData = {
     id: number;
-    topic_id: number;
+    type: 'pilihan_ganda' | 'skala_sikap';
+    topic_id: number | null;
+    module_ids: number[];
+    subscale: string | null;
+    is_reverse: boolean;
     difficulty: string;
     question_text: string;
     explanation: string | null;
@@ -61,7 +65,22 @@ defineOptions({
     },
 });
 
+// Dimensi Attitude with Standard Precautions Scale (ASPS); dimensi hambatan diskor terbalik.
+const aspsDimensions = [
+    'Persepsi tentang Risiko',
+    'Manfaat Menerapkan Kewaspadaan Standar',
+    'Hambatan Penerapan Kewaspadaan Standar',
+    'Kondisi Pendukung Tindakan',
+    'Penilaian Efikasi Diri',
+];
+
 const form = useForm({
+    type: (props.question?.type ?? 'pilihan_ganda') as
+        | 'pilihan_ganda'
+        | 'skala_sikap',
+    module_ids: (props.question?.module_ids ?? []) as number[],
+    subscale: props.question?.subscale ?? '',
+    is_reverse: props.question?.is_reverse ?? false,
     topic_id: props.question?.topic_id ?? props.topics[0]?.id ?? '',
     difficulty: props.question?.difficulty ?? 'sedang',
     question_text: props.question?.question_text ?? '',
@@ -111,6 +130,13 @@ watch(
 );
 
 const labels = ['A', 'B', 'C', 'D'];
+const isAttitude = computed(() => form.type === 'skala_sikap');
+
+function toggleModule(id: number, checked: boolean | 'indeterminate') {
+    form.module_ids = checked
+        ? [...new Set([...form.module_ids, id])]
+        : form.module_ids.filter((m) => m !== id);
+}
 
 const errors = computed(
     () => form.errors as Record<string, string | undefined>,
@@ -138,7 +164,11 @@ function submit() {
                     {{ isEdit ? 'Ubah Soal' : 'Tambah Soal' }}
                 </h1>
                 <p class="text-muted-foreground text-sm">
-                    Soal pilihan ganda dengan empat pilihan jawaban (A–D).
+                    {{
+                        isAttitude
+                            ? 'Butir sikap ASPS dengan skala 1–5 (Sangat Tidak Setuju – Sangat Setuju).'
+                            : 'Soal pengetahuan pilihan ganda dengan empat pilihan jawaban (A–D).'
+                    }}
                 </p>
             </div>
             <Button variant="outline" as-child>
@@ -149,6 +179,23 @@ function submit() {
         <div class="grid gap-5 lg:grid-cols-[1fr_20rem]">
             <div class="flex flex-col gap-5">
                 <GlowCard title="Pertanyaan">
+                    <div class="flex flex-col gap-2">
+                        <Label for="type">Jenis butir</Label>
+                        <FormSelect
+                            id="type"
+                            v-model="form.type"
+                            :options="[
+                                {
+                                    value: 'pilihan_ganda',
+                                    label: 'Soal pengetahuan (pilihan ganda)',
+                                },
+                                {
+                                    value: 'skala_sikap',
+                                    label: 'Pernyataan sikap ASPS (skala 1–5)',
+                                },
+                            ]"
+                        />
+                    </div>
                     <div class="flex flex-col gap-2">
                         <Label for="question_text">Teks soal</Label>
                         <FormTextarea
@@ -163,6 +210,34 @@ function submit() {
                 </GlowCard>
 
                 <GlowCard
+                    v-if="isAttitude"
+                    title="Dimensi Sikap"
+                    subtitle="Jawaban memakai skala 1–5 dan tidak memiliki kunci jawaban"
+                >
+                    <div class="flex flex-col gap-2">
+                        <Label for="subscale">Dimensi ASPS</Label>
+                        <FormSelect
+                            id="subscale"
+                            v-model="form.subscale"
+                            placeholder="Pilih dimensi"
+                            :options="
+                                aspsDimensions.map((d) => ({
+                                    value: d,
+                                    label: d,
+                                }))
+                            "
+                            :invalid="!!errors.subscale"
+                        />
+                        <InputError :message="errors.subscale" />
+                    </div>
+                    <Label class="flex items-center gap-2 font-normal">
+                        <Checkbox v-model="form.is_reverse" />
+                        Butir negatif (skor terbalik: 1 = 5, 5 = 1)
+                    </Label>
+                </GlowCard>
+
+                <GlowCard
+                    v-if="!isAttitude"
                     title="Pilihan Jawaban"
                     subtitle="Klik huruf untuk menandai kunci jawaban"
                 >
@@ -205,6 +280,31 @@ function submit() {
                 </GlowCard>
 
                 <GlowCard
+                    v-if="!isAttitude"
+                    title="Modul Tambahan"
+                    subtitle="Opsional. Soal juga mengukur modul ini, selain topik utama (mis. soal No. 16 → M9 & M13)"
+                >
+                    <div class="grid gap-2 sm:grid-cols-2">
+                        <Label
+                            v-for="t in topics.filter(
+                                (t) => t.id !== Number(form.topic_id),
+                            )"
+                            :key="t.id"
+                            class="flex items-center gap-2 text-sm font-normal"
+                        >
+                            <Checkbox
+                                :model-value="form.module_ids.includes(t.id)"
+                                @update:model-value="
+                                    (v) => toggleModule(t.id, v)
+                                "
+                            />
+                            {{ t.title }}
+                        </Label>
+                    </div>
+                </GlowCard>
+
+                <GlowCard
+                    v-if="!isAttitude"
                     title="Latihan Materi"
                     subtitle="Opsional. Soal latihan muncul setelah mahasiswa menyelesaikan materi"
                 >
@@ -272,6 +372,7 @@ function submit() {
                 </GlowCard>
 
                 <GlowCard
+                    v-if="!isAttitude"
                     title="Pembahasan"
                     subtitle="Ditampilkan sebagai umpan balik setelah mahasiswa menjawab latihan"
                 >
@@ -300,8 +401,8 @@ function submit() {
 
             <div class="flex flex-col gap-5">
                 <GlowCard title="Pengaturan" class="lg:sticky lg:top-4">
-                    <div class="flex flex-col gap-2">
-                        <Label for="topic_id">Topik</Label>
+                    <div v-if="!isAttitude" class="flex flex-col gap-2">
+                        <Label for="topic_id">Topik utama</Label>
                         <FormSelect
                             id="topic_id"
                             v-model="form.topic_id"
@@ -315,7 +416,7 @@ function submit() {
                         />
                         <InputError :message="form.errors.topic_id" />
                     </div>
-                    <div class="flex flex-col gap-2">
+                    <div v-if="!isAttitude" class="flex flex-col gap-2">
                         <Label for="difficulty">Tingkat kesulitan</Label>
                         <FormSelect
                             id="difficulty"

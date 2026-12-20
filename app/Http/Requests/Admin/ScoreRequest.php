@@ -57,7 +57,7 @@ class ScoreRequest extends FormRequest
         $preTest = Test::query()->where('kind', Test::KIND_PRE_TEST)->first();
 
         return $preTest
-            ? $preTest->questions()->where('is_active', true)->reorder()->pluck('questions.topic_id')->unique()->map(fn ($id) => (int) $id)->values()->all()
+            ? $preTest->questions()->where('is_active', true)->reorder()->pluck('questions.topic_id')->filter()->unique()->map(fn ($id) => (int) $id)->values()->all()
             : [];
     }
 

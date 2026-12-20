@@ -1,85 +1,38 @@
 <script setup lang="ts">
 import { Head, Link, usePage } from '@inertiajs/vue3';
-import { computed } from 'vue';
 import {
-    AlertTriangle,
     ArrowRight,
-    BookOpen,
-    CircleCheckBig,
+    BookOpenCheck,
+    CheckCircle2,
     ClipboardCheck,
-    KeyRound,
-    PlayCircle,
-    Sparkles,
-    UserPen,
+    Lock,
+    Trophy,
 } from '@lucide/vue';
-import BarChart from '@/components/seruni-ipc/BarChart.vue';
-import GlowCard from '@/components/seruni-ipc/GlowCard.vue';
-import LineChart from '@/components/seruni-ipc/LineChart.vue';
-import ModuleTimeline, {
-    type TimelineStep,
-} from '@/components/seruni-ipc/ModuleTimeline.vue';
-import ProgressBar from '@/components/seruni-ipc/ProgressBar.vue';
-import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
+import { computed } from 'vue';
+import ModuleLogo from '@/components/seruni-ipc/ModuleLogo.vue';
+import StatRing from '@/components/seruni-ipc/StatRing.vue';
+import { moduleSoft, moduleTheme } from '@/lib/moduleTheme';
 import { dashboard } from '@/routes';
 import { index as materiIndex, show as materiShow } from '@/routes/materi';
-import { take as latihanTake } from '@/routes/materi/latihan';
 import {
-    index as preTestIndex,
-    result as preTestResult,
-} from '@/routes/pre-test';
-import { edit as profileEdit } from '@/routes/profile';
-import { edit as securityEdit } from '@/routes/security';
+    index as postTestIndex,
+    result as postTestResult,
+} from '@/routes/post-test';
+import { result as preTestResult } from '@/routes/pre-test';
 
-type Point = { label: string; value: number };
-type MaterialRef = {
-    id: number;
-    title: string;
-    slug: string;
-    type: string;
-    level: string;
-};
+type Status = 'belum' | 'latihan' | 'tuntas';
 
-defineProps<{
-    stats: {
-        preTestDone: boolean;
-    };
-    moduleCompletion: {
-        id: number;
+const props = defineProps<{
+    preTest: { score: number; is_passed: boolean } | null;
+    postTest: { score: number | null; is_passed: boolean; unlocked: boolean };
+    progress: { completed: number; total: number };
+    materials: {
         title: string;
-        code: string;
-        percent: number;
-        level: string | null;
-        score: number | null;
+        slug: string;
+        code: string | null;
+        status: Status;
     }[];
-    weeklyActivity: Point[];
-    scoreHistory: Point[];
-    recommendations: {
-        id: number;
-        material: MaterialRef | null;
-        topic: string | null;
-        reason: string | null;
-        status: string;
-    }[];
-    remedials: {
-        id: number;
-        material: string | null;
-        slug: string | null;
-        score: number;
-        status: 'penguatan' | 'remedial';
-    }[];
-    preTestSummary: {
-        total_points: number;
-        max_points: number;
-        correct: number;
-        total: number;
-        percent: number;
-        is_passed: boolean;
-        finished_at: string | null;
-        recommended_topics: string[];
-    } | null;
     nextMaterial: { title: string; slug: string } | null;
-    timeline: TimelineStep[];
 }>();
 
 defineOptions({
@@ -87,361 +40,200 @@ defineOptions({
 });
 
 const page = usePage();
-const user = computed(() => page.props.auth.user);
-const initials = computed(() =>
-    user.value.name
-        .split(' ')
-        .map((w) => w[0])
-        .slice(0, 2)
-        .join('')
-        .toUpperCase(),
+const firstName = computed(() => page.props.auth.user.name.split(' ')[0]);
+const percent = computed(() =>
+    props.progress.total
+        ? Math.round((props.progress.completed / props.progress.total) * 100)
+        : 0,
 );
-const profileRows = computed(() => [
-    { label: 'Nama', value: user.value.name },
-    { label: 'NIM', value: user.value.nim },
-    {
-        label: 'Semester',
-        value: user.value.semester ? `Semester ${user.value.semester}` : null,
+
+// Satu ajakan utama sesuai tahap belajar.
+const cta = computed(() => {
+    if (props.postTest.score !== null)
+        return { label: 'Lihat Hasil Post-Test', href: postTestResult() };
+    if (props.postTest.unlocked)
+        return { label: 'Kerjakan Post-Test', href: postTestIndex() };
+    if (props.nextMaterial)
+        return {
+            label: `Lanjutkan: ${props.nextMaterial.title}`,
+            href: materiShow(props.nextMaterial.slug),
+        };
+    return { label: 'Buka Materi Belajar', href: materiIndex() };
+});
+
+const statusMeta: Record<Status, { label: string; class: string }> = {
+    belum: { label: 'Belum dibaca', class: 'bg-slate-100 text-slate-500' },
+    latihan: {
+        label: 'Kerjakan latihan',
+        class: 'bg-amber-100 text-amber-700',
     },
-    { label: 'Username', value: user.value.username },
-    { label: 'Email', value: user.value.email },
-    { label: 'Program studi', value: user.value.program_studi },
-]);
-
-const levelColor: Record<string, string> = {
-    dasar: 'var(--color-chart-5)',
-    menengah: 'var(--color-chart-3)',
-    lanjut: 'var(--color-chart-2)',
+    tuntas: { label: 'Tuntas', class: 'bg-emerald-100 text-emerald-700' },
 };
-
-const barColors = [
-    'var(--color-chart-1)',
-    'var(--color-chart-3)',
-    'var(--color-chart-2)',
-    'var(--color-chart-4)',
-    'var(--color-chart-5)',
-];
 </script>
 
 <template>
     <Head title="Dashboard" />
 
-    <div class="bg-grid-glow flex h-full flex-1 flex-col gap-5 p-4 md:p-6">
-        <!-- Sapaan + CTA -->
+    <div class="flex flex-1 flex-col gap-6 p-4 md:p-8">
+        <!-- Sapaan + progres -->
         <section
-            class="flex flex-col justify-between gap-4 md:flex-row md:items-center"
+            class="relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#1e88e5] via-[#1565c0] to-[#0b2a5b] p-6 text-white shadow-lg md:p-8"
         >
-            <div>
-                <h1 class="text-2xl font-bold tracking-tight">
-                    Hai,
-                    <span class="text-primary glow-text">{{
-                        $page.props.auth.user.name
-                    }}</span
-                    >!
-                </h1>
-                <p class="text-muted-foreground text-sm">
-                    {{
-                        stats.preTestDone
-                            ? 'Berikut rekomendasi belajar yang disesuaikan dengan hasil pre-test Anda.'
-                            : 'Mulai dengan pre-test agar sistem dapat menyusun rekomendasi materi untuk Anda.'
-                    }}
-                </p>
-            </div>
-            <div class="flex flex-wrap gap-2">
-                <Button
-                    v-if="!stats.preTestDone"
-                    class="shadow-[0_0_18px_var(--color-glow)]"
-                    as-child
-                >
-                    <Link :href="preTestIndex()"
-                        ><ClipboardCheck /> Mulai Pre-Test</Link
-                    >
-                </Button>
-                <Button
-                    v-else-if="nextMaterial"
-                    class="shadow-[0_0_18px_var(--color-glow)]"
-                    as-child
-                >
-                    <Link :href="materiShow(nextMaterial.slug)"
-                        ><PlayCircle /> Lanjutkan:
-                        {{ nextMaterial.title }}</Link
-                    >
-                </Button>
-                <Button variant="outline" as-child>
-                    <Link :href="materiIndex()"><BookOpen /> Semua Materi</Link>
-                </Button>
-            </div>
-        </section>
-
-        <section class="grid gap-4 lg:grid-cols-[22rem_1fr]">
-            <GlowCard title="Profil Saya">
-                <template #action>
-                    <Badge variant="secondary">Mahasiswa</Badge>
-                </template>
-                <div class="flex items-center gap-3">
-                    <span
-                        class="bg-primary text-primary-foreground flex size-12 shrink-0 items-center justify-center rounded-full text-base font-bold"
-                        >{{ initials }}</span
-                    >
-                    <div class="min-w-0">
-                        <p class="truncate font-semibold">{{ user.name }}</p>
-                        <p class="text-muted-foreground truncate text-xs">
-                            {{ user.nim ?? 'NIM belum diisi' }}
-                        </p>
-                    </div>
-                </div>
-                <dl class="divide-y text-sm">
-                    <div
-                        v-for="row in profileRows"
-                        :key="row.label"
-                        class="flex items-start justify-between gap-3 py-2"
-                    >
-                        <dt class="text-muted-foreground shrink-0">
-                            {{ row.label }}
-                        </dt>
-                        <dd
-                            class="min-w-0 truncate text-right font-medium"
-                            :class="
-                                row.value ? '' : 'text-muted-foreground italic'
-                            "
-                        >
-                            {{ row.value ?? 'Belum diisi' }}
-                        </dd>
-                    </div>
-                    <div class="flex items-start justify-between gap-3 py-2">
-                        <dt class="text-muted-foreground">Password</dt>
-                        <dd class="font-medium tracking-widest">••••••••</dd>
-                    </div>
-                </dl>
-                <div class="mt-auto grid grid-cols-2 gap-2">
-                    <Button size="sm" variant="outline" as-child>
-                        <Link :href="profileEdit()"
-                            ><UserPen /> Ubah profil</Link
-                        >
-                    </Button>
-                    <Button size="sm" variant="outline" as-child>
-                        <Link :href="securityEdit()"
-                            ><KeyRound /> Ubah password</Link
-                        >
-                    </Button>
-                </div>
-            </GlowCard>
-
             <div
-                v-if="preTestSummary"
-                class="border-success/40 bg-success/5 flex flex-col gap-4 rounded-2xl border p-5 md:flex-row md:items-center"
+                class="absolute -top-20 -right-16 size-72 rounded-full bg-white/10 blur-2xl"
+                aria-hidden="true"
+            ></div>
+            <div
+                class="relative flex flex-col items-center gap-6 text-center md:flex-row md:text-left"
             >
-                <div
-                    class="bg-success/15 text-success flex size-12 shrink-0 items-center justify-center rounded-xl"
-                >
-                    <CircleCheckBig class="size-6" />
-                </div>
-                <div class="flex flex-1 flex-col gap-1.5">
-                    <p class="font-semibold">Anda sudah melakukan pre-test</p>
-                    <p class="text-muted-foreground text-sm">
-                        <template v-if="preTestSummary.finished_at"
-                            >Diselesaikan pada
-                            {{ preTestSummary.finished_at }} ·
-                        </template>
-                        Total nilai
-                        <strong class="text-foreground"
-                            >{{ Math.round(preTestSummary.total_points) }}/{{
-                                preTestSummary.max_points
-                            }}</strong
+                <div class="flex flex-1 flex-col gap-4">
+                    <div>
+                        <p class="text-lg text-white/80">
+                            Halo, {{ firstName }}!
+                        </p>
+                        <h1
+                            class="text-3xl font-extrabold tracking-tight md:text-4xl"
                         >
-                        · Persentase
-                        <strong class="text-foreground"
-                            >{{ Math.round(preTestSummary.percent) }}%</strong
-                        >
-                    </p>
-                    <div
-                        v-if="preTestSummary.recommended_topics.length"
-                        class="flex flex-wrap items-center gap-1.5 text-xs"
-                    >
-                        <span class="text-muted-foreground"
-                            >Fokus belajar:</span
-                        >
-                        <Badge
-                            v-for="topic in preTestSummary.recommended_topics"
-                            :key="topic"
-                            variant="outline"
-                            class="border-primary/40 text-primary"
-                            >{{ topic }}</Badge
-                        >
+                            Ayo lanjutkan belajar PPI
+                        </h1>
                     </div>
+                    <Link
+                        :href="cta.href"
+                        class="inline-flex w-fit items-center gap-2 self-center rounded-2xl bg-white px-6 py-3.5 text-base font-bold text-[#0d47a1] shadow-lg transition hover:scale-[1.02] hover:bg-amber-300 md:self-start md:text-lg"
+                    >
+                        {{ cta.label }} <ArrowRight class="size-5" />
+                    </Link>
                 </div>
-                <Button variant="outline" as-child>
-                    <Link :href="preTestResult()"
-                        >Lihat hasil pre-test <ArrowRight
-                    /></Link>
-                </Button>
+                <div class="flex flex-col items-center gap-1">
+                    <StatRing
+                        :value="percent"
+                        :size="130"
+                        :stroke="12"
+                        color="#ffffff"
+                    />
+                    <p class="text-sm text-white/85">
+                        {{ progress.completed }} dari
+                        {{ progress.total }} materi tuntas
+                    </p>
+                </div>
             </div>
         </section>
 
-        <!-- Baris statistik utama -->
-        <section class="grid gap-4 md:grid-cols-2">
-            <GlowCard
-                title="Kepatuhan Belajar Mingguan"
-                subtitle="Jumlah aktivitas 7 hari terakhir"
+        <!-- Tiga angka utama -->
+        <section class="grid gap-4 sm:grid-cols-3">
+            <Link
+                :href="preTestResult()"
+                class="flex items-center gap-4 rounded-2xl border-2 border-sky-200 bg-white p-5 transition hover:shadow-md"
             >
-                <BarChart :data="weeklyActivity" :height="130" />
-            </GlowCard>
-
-            <GlowCard
-                title="Penyelesaian Modul"
-                subtitle="Progres materi per topik PPI"
-            >
-                <div v-if="moduleCompletion.length" class="flex flex-col gap-3">
-                    <ProgressBar
-                        v-for="(m, i) in moduleCompletion"
-                        :key="m.id"
-                        :label="m.title"
-                        :value="m.percent"
-                        :color="barColors[i % barColors.length]"
-                    />
-                </div>
-                <p v-else class="text-muted-foreground text-sm">
-                    Belum ada topik yang dipublikasikan.
-                </p>
-            </GlowCard>
-        </section>
-
-        <!-- Rekomendasi + Peringatan -->
-        <section class="grid gap-4 lg:grid-cols-3">
-            <GlowCard
-                title="Rekomendasi Adaptif"
-                subtitle="Materi yang disarankan sistem untuk Anda"
-                class="lg:col-span-2"
-            >
-                <template #action>
-                    <Sparkles class="text-primary size-4" />
-                </template>
-                <ul v-if="recommendations.length" class="flex flex-col gap-2">
-                    <li v-for="r in recommendations" :key="r.id">
-                        <Link
-                            v-if="r.material"
-                            :href="materiShow(r.material.slug)"
-                            class="bg-secondary/50 hover:bg-accent hover:border-primary/40 flex items-center justify-between gap-3 rounded-xl border border-transparent p-3 transition"
-                        >
-                            <div class="min-w-0">
-                                <p class="truncate text-sm font-medium">
-                                    {{ r.material.title }}
-                                </p>
-                                <p
-                                    class="text-muted-foreground truncate text-xs"
-                                >
-                                    {{ r.topic }} ·
-                                    {{
-                                        r.reason ??
-                                        'Sesuai hasil penilaian kemampuan'
-                                    }}
-                                </p>
-                            </div>
-                            <div class="flex shrink-0 items-center gap-2">
-                                <Badge
-                                    variant="outline"
-                                    :style="{
-                                        borderColor:
-                                            levelColor[r.material.level],
-                                        color: levelColor[r.material.level],
-                                    }"
-                                    >{{ r.material.level }}</Badge
-                                >
-                                <ArrowRight
-                                    class="text-muted-foreground size-4"
-                                />
-                            </div>
-                        </Link>
-                    </li>
-                </ul>
-                <div
-                    v-else
-                    class="text-muted-foreground flex flex-col items-start gap-2 text-sm"
-                >
-                    <p>
-                        Belum ada rekomendasi. Rekomendasi akan muncul setelah
-                        Anda menyelesaikan pre-test.
-                    </p>
-                    <Button size="sm" variant="outline" as-child
-                        ><Link :href="materiIndex()"
-                            >Jelajahi semua materi</Link
-                        ></Button
+                <span
+                    class="flex size-14 items-center justify-center rounded-2xl bg-sky-100 text-sky-600"
+                    ><ClipboardCheck class="size-7"
+                /></span>
+                <span>
+                    <span class="block text-3xl font-extrabold">{{
+                        preTest ? Math.round(preTest.score) : '-'
+                    }}</span>
+                    <span class="text-muted-foreground text-sm"
+                        >Skor Pre-Test</span
                     >
-                </div>
-            </GlowCard>
-
-            <GlowCard
-                title="Peringatan & Remedial"
-                subtitle="Materi yang latihannya belum mastery"
+                </span>
+            </Link>
+            <Link
+                :href="materiIndex()"
+                class="flex items-center gap-4 rounded-2xl border-2 border-emerald-200 bg-white p-5 transition hover:shadow-md"
             >
-                <ul v-if="remedials.length" class="flex flex-col gap-2">
-                    <li v-for="r in remedials" :key="r.id">
-                        <Link
-                            :href="r.slug ? latihanTake(r.slug) : materiIndex()"
-                            class="flex items-start gap-3 rounded-xl border p-3 transition hover:brightness-105"
-                            :class="
-                                r.status === 'remedial'
-                                    ? 'border-destructive/40 bg-destructive/10'
-                                    : 'border-warning/40 bg-warning/10'
-                            "
-                        >
-                            <AlertTriangle
-                                class="mt-0.5 size-4 shrink-0"
-                                :class="
-                                    r.status === 'remedial'
-                                        ? 'text-destructive'
-                                        : 'text-warning'
-                                "
-                            />
-                            <div class="text-sm">
-                                <p class="font-medium">{{ r.material }}</p>
-                                <p class="text-muted-foreground text-xs">
-                                    Skor latihan {{ Math.round(r.score) }} ·
-                                    {{
-                                        r.status === 'remedial'
-                                            ? 'Perlu remedial'
-                                            : 'Perlu penguatan'
-                                    }}
-                                </p>
-                            </div>
-                        </Link>
-                    </li>
-                </ul>
-                <div
-                    v-else
-                    class="bg-success/10 border-success/30 text-success rounded-xl border p-3 text-sm"
+                <span
+                    class="flex size-14 items-center justify-center rounded-2xl bg-emerald-100 text-emerald-600"
+                    ><BookOpenCheck class="size-7"
+                /></span>
+                <span>
+                    <span class="block text-3xl font-extrabold"
+                        >{{ progress.completed
+                        }}<span class="text-muted-foreground text-lg"
+                            >/{{ progress.total }}</span
+                        ></span
+                    >
+                    <span class="text-muted-foreground text-sm"
+                        >Materi Tuntas</span
+                    >
+                </span>
+            </Link>
+            <Link
+                :href="
+                    postTest.score !== null ? postTestResult() : postTestIndex()
+                "
+                class="flex items-center gap-4 rounded-2xl border-2 border-violet-200 bg-white p-5 transition hover:shadow-md"
+            >
+                <span
+                    class="flex size-14 items-center justify-center rounded-2xl bg-violet-100 text-violet-600"
                 >
-                    Tidak ada remedial aktif. Pertahankan!
-                </div>
-            </GlowCard>
+                    <Trophy v-if="postTest.score !== null" class="size-7" />
+                    <Lock v-else-if="!postTest.unlocked" class="size-7" />
+                    <ClipboardCheck v-else class="size-7" />
+                </span>
+                <span>
+                    <span class="block text-3xl font-extrabold">{{
+                        postTest.score !== null
+                            ? Math.round(postTest.score)
+                            : postTest.unlocked
+                              ? 'Siap'
+                              : '-'
+                    }}</span>
+                    <span class="text-muted-foreground text-sm">{{
+                        postTest.unlocked || postTest.score !== null
+                            ? 'Skor Post-Test'
+                            : 'Post-Test terkunci'
+                    }}</span>
+                </span>
+            </Link>
         </section>
 
-        <!-- Timeline + Riwayat skor -->
-        <section id="progres" class="grid gap-4 lg:grid-cols-3">
-            <GlowCard
-                title="Modul Pembelajaran Adaptif"
-                subtitle="Urutan topik PPI dan posisi Anda saat ini"
-                class="lg:col-span-2"
+        <!-- Materi wajib -->
+        <section class="flex flex-col gap-3">
+            <div class="flex items-end justify-between gap-3">
+                <h2 class="text-xl font-bold">Materi Wajib Anda</h2>
+                <Link
+                    :href="materiIndex()"
+                    class="text-sm font-semibold text-sky-600 hover:underline"
+                    >Lihat semua</Link
+                >
+            </div>
+            <div class="grid gap-3 sm:grid-cols-2">
+                <Link
+                    v-for="m in materials"
+                    :key="m.slug"
+                    :href="materiShow(m.slug)"
+                    class="flex items-center gap-4 rounded-2xl border-2 bg-white p-3 transition hover:-translate-y-0.5 hover:shadow-md"
+                    :style="{
+                        borderColor: moduleSoft(m.code, 40),
+                        background: `linear-gradient(90deg, ${moduleSoft(m.code, 14)}, white 60%)`,
+                    }"
+                >
+                    <ModuleLogo v-if="m.code" :code="m.code" :size="52" />
+                    <span
+                        class="min-w-0 flex-1 text-base leading-snug font-bold"
+                        :style="{ color: moduleTheme(m.code).to }"
+                        >{{ m.title }}</span
+                    >
+                    <span
+                        class="flex shrink-0 items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold"
+                        :class="statusMeta[m.status].class"
+                    >
+                        <CheckCircle2
+                            v-if="m.status === 'tuntas'"
+                            class="size-3.5"
+                        />
+                        {{ statusMeta[m.status].label }}
+                    </span>
+                </Link>
+            </div>
+            <p
+                v-if="!materials.length"
+                class="text-muted-foreground rounded-2xl bg-white p-5 text-center"
             >
-                <ModuleTimeline v-if="timeline.length" :steps="timeline" />
-                <p v-else class="text-muted-foreground text-sm">
-                    Belum ada modul.
-                </p>
-            </GlowCard>
-
-            <GlowCard
-                title="Riwayat Skor Tes"
-                subtitle="Perkembangan nilai dari waktu ke waktu"
-            >
-                <LineChart
-                    v-if="scoreHistory.length"
-                    :data="scoreHistory"
-                    :height="130"
-                />
-                <p v-else class="text-muted-foreground text-sm">
-                    Belum ada tes yang diselesaikan.
-                </p>
-            </GlowCard>
+                Semua materi sudah dikuasai. Silakan buka Materi Belajar untuk
+                penguatan.
+            </p>
         </section>
     </div>
 </template>

@@ -84,4 +84,18 @@ trait ProfileValidationRules
     {
         return [$required ? 'required' : 'nullable', 'integer', 'between:1,14'];
     }
+
+    /**
+     * Identitas responden penelitian: jenis kelamin, usia, dan nomor HP/WhatsApp (opsional).
+     *
+     * @return array<string, array<int, string>>
+     */
+    protected function identityRules(): array
+    {
+        return [
+            'jenis_kelamin' => ['nullable', 'in:L,P'],
+            'usia' => ['nullable', 'integer', 'between:15,80'],
+            'no_hp' => ['nullable', 'string', 'regex:/^\+?[0-9]{8,15}$/'],
+        ];
+    }
 }

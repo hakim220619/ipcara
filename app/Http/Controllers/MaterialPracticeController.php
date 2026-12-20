@@ -6,7 +6,6 @@ use App\Models\Material;
 use App\Models\MaterialPracticeAttempt;
 use App\Models\MaterialProgress;
 use App\Models\Question;
-use App\Models\Topic;
 use App\Models\User;
 use App\Services\MasteryPractice;
 use Illuminate\Http\RedirectResponse;
@@ -129,6 +128,7 @@ class MaterialPracticeController extends Controller
                 'outcome' => $attempt->outcome,
                 'duration_seconds' => $attempt->duration_seconds,
                 'mastery_status' => $progress?->mastery_status ?? 'belum',
+                'next_count' => $this->practice->roundSize($material, $this->practice->nextRound($user, $material)),
             ],
             'isLatest' => (bool) $isLatest,
             // Indikator yang belum dikuasai beserta bagian materi dan ringkasan penguatannya.
@@ -151,12 +151,13 @@ class MaterialPracticeController extends Controller
      */
     private function materialPayload(Material $material): array
     {
-        $material->loadMissing('topic:id,title');
+        $material->loadMissing('topic:id,code,title');
 
         return [
             'title' => $material->title,
             'slug' => $material->slug,
             'topic' => $material->topic?->title,
+            'code' => $material->topic?->code,
         ];
     }
 
@@ -196,23 +197,24 @@ class MaterialPracticeController extends Controller
      */
     private function nextStep(User $user, Material $material): array
     {
-        $topicOrder = (int) Topic::query()->whereKey($material->topic_id)->value('order');
-
-        $next = Material::query()
-            ->select('materials.*')
-            ->join('topics', 'topics.id', '=', 'materials.topic_id')
-            ->where('materials.is_published', true)
-            ->where('topics.is_published', true)
-            ->where(fn ($q) => $q
-                ->where('topics.order', '>', $topicOrder)
-                ->orWhere(fn ($q) => $q->where('topics.order', $topicOrder)->where('materials.order', '>', $material->order)))
-            ->orderBy('topics.order')
-            ->orderBy('materials.order')
-            ->first();
-
         if ($user->canTakePostTest()) {
             return ['type' => 'post-test', 'title' => null, 'slug' => null];
         }
+
+        // Materi wajib berikutnya (urutan rekomendasi: modul prioritas, lalu materi wajib pelengkap) yang belum tuntas.
+        $done = MaterialProgress::query()
+            ->where('user_id', $user->id)
+            ->where('status', 'selesai')
+            ->where('mastery_status', 'mastery')
+            ->pluck('material_id');
+
+        $next = $user->recommendations()
+            ->with('material:id,title,slug,is_published')
+            ->orderBy('priority')
+            ->get()
+            ->pluck('material')
+            ->filter(fn (?Material $m) => $m && $m->is_published && $m->id !== $material->id && ! $done->contains($m->id))
+            ->first();
 
         return $next
             ? ['type' => 'materi', 'title' => $next->title, 'slug' => $next->slug]

@@ -2,24 +2,30 @@
 
 use App\Http\Controllers\Admin;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\InitialSurveyController;
 use App\Http\Controllers\MaterialController;
 use App\Http\Controllers\MaterialPracticeController;
 use App\Http\Controllers\PostTestController;
 use App\Http\Controllers\PreTestController;
 use App\Http\Controllers\TesController;
+use App\Http\Middleware\EnsureInitialSurveyAnswered;
 use App\Http\Middleware\EnsurePreTestCompleted;
 use App\Http\Middleware\EnsureUserIsAdmin;
 use Illuminate\Support\Facades\Route;
 
 Route::inertia('/', 'Welcome')->name('home');
 
-Route::middleware(['auth', 'verified'])->group(function () {
-    Route::prefix('pre-test')->name('pre-test.')->controller(PreTestController::class)->group(function () {
+Route::middleware('auth')->group(function () {
+    Route::get('pertanyaan-awal', [InitialSurveyController::class, 'show'])->name('pertanyaan-awal.show');
+    Route::post('pertanyaan-awal', [InitialSurveyController::class, 'store'])->name('pertanyaan-awal.store');
+
+    Route::prefix('pre-test')->name('pre-test.')->middleware(EnsureInitialSurveyAnswered::class)->controller(PreTestController::class)->group(function () {
         Route::get('/', 'index')->name('index');
         Route::post('mulai', 'start')->name('start');
         Route::get('kerjakan', 'take')->name('take');
         Route::post('kirim', 'submit')->name('submit');
         Route::get('hasil', 'result')->name('result');
+        Route::get('rencana-belajar', 'plan')->name('plan');
     });
 
     Route::middleware(EnsurePreTestCompleted::class)->group(function () {
@@ -74,6 +80,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::put('tampilan', [Admin\AppearanceController::class, 'update'])->name('appearance.update');
         Route::put('pengaturan-pre-test', [Admin\ScoreCriterionController::class, 'updateSettings'])->name('settings.update');
 
+        Route::get('unduh-data', [Admin\ExportController::class, 'index'])->name('export.index');
+        Route::get('unduh-data/lengkap', [Admin\ExportController::class, 'complete'])->name('export.complete');
+        Route::get('unduh-data/spss', [Admin\ExportController::class, 'spss'])->name('export.spss');
         Route::get('nilai', [Admin\ScoreController::class, 'index'])->name('scores.index');
         Route::post('nilai', [Admin\ScoreController::class, 'store'])->name('scores.store');
         Route::put('nilai/{attempt}', [Admin\ScoreController::class, 'update'])->name('scores.update');

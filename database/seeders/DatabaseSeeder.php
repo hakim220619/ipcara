@@ -26,6 +26,7 @@ class DatabaseSeeder extends Seeder
             'program_studi' => 'Keperawatan',
         ]);
 
-        $this->call([PpiSeeder::class, PreTestSeeder::class, PostTestSeeder::class, PracticeSeeder::class, ReferenceSeeder::class, DemoSeeder::class]);
+        // 13 komponen PPI (materi ringkas + latihan), lalu instrumen pre/post-test (25 soal pengetahuan + 34 butir ASPS).
+        $this->call([ModulSeeder::class, InstrumenSeeder::class, DemoSeeder::class]);
     }
 }

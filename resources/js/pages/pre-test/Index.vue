@@ -1,10 +1,9 @@
 <script setup lang="ts">
 import { Head, Link, router } from '@inertiajs/vue3';
 import {
-    CircleHelp,
+    BookLock,
     ClipboardCheck,
     Clock,
-    Layers,
     ListChecks,
     PlayCircle,
 } from '@lucide/vue';
@@ -22,8 +21,12 @@ defineProps<{
         title: string;
         description: string | null;
         duration_minutes: number | null;
+        passing_score: number;
         question_count: number;
-        topics: { title: string; total: number }[];
+        knowledge_count: number;
+        attitude_count: number;
+        topics: { code: string; title: string; total: number }[];
+        supplementary: { code: string; title: string }[];
     };
     inProgress: boolean;
 }>();
@@ -48,11 +51,30 @@ function start() {
 }
 
 const rules = [
-    'Kerjakan secara mandiri tanpa membuka materi atau sumber lain.',
-    'Setiap soal memiliki satu jawaban yang paling tepat.',
-    'Anda dapat berpindah soal dan mengubah jawaban sebelum mengirim.',
-    'Jawaban otomatis dikirim ketika waktu habis.',
-    'Pre-test hanya dapat dikerjakan satu kali.',
+    {
+        title: 'Kerjakan sendiri',
+        text: 'Jawab tanpa membuka materi, catatan, atau bantuan orang lain.',
+    },
+    {
+        title: 'Bagian I · Pengetahuan',
+        text: 'Pilih satu jawaban yang paling tepat (A–D). Setiap jawaban benar bernilai 4 poin.',
+    },
+    {
+        title: 'Bagian II · Sikap',
+        text: 'Pilih angka 1–5 sesuai pendapat Anda, dari "Sangat Tidak Setuju" sampai "Sangat Setuju". Tidak ada jawaban benar atau salah.',
+    },
+    {
+        title: 'Boleh diubah',
+        text: 'Anda bisa berpindah soal dan mengganti jawaban selama belum menekan "Kirim".',
+    },
+    {
+        title: 'Perhatikan waktu',
+        text: 'Jawaban terkirim otomatis ketika waktu habis.',
+    },
+    {
+        title: 'Hanya sekali',
+        text: 'Pre-test hanya dapat dikerjakan satu kali.',
+    },
 ];
 </script>
 
@@ -73,15 +95,20 @@ const rules = [
                 >
                     <ClipboardCheck class="size-3.5" /> Langkah 1 dari 3
                 </span>
-                <h1 class="text-3xl font-bold tracking-tight md:text-4xl">
+                <h1
+                    class="text-4xl leading-tight font-extrabold tracking-tight md:text-6xl"
+                >
                     {{ test.title }}
                 </h1>
-                <p class="text-white/85">{{ test.description }}</p>
+                <p class="text-base text-white/90 md:text-lg">
+                    {{ test.description }}
+                </p>
                 <div class="flex flex-wrap gap-3">
                     <Button
                         v-if="inProgress"
                         size="lg"
                         variant="secondary"
+                        class="h-14 rounded-2xl px-8 text-lg font-bold shadow-lg md:h-16 md:px-10 md:text-xl [&_svg]:size-6!"
                         as-child
                     >
                         <Link :href="preTestTake()">
@@ -92,6 +119,7 @@ const rules = [
                         v-else
                         size="lg"
                         variant="secondary"
+                        class="h-14 rounded-2xl px-8 text-lg font-bold shadow-lg md:h-16 md:px-10 md:text-xl [&_svg]:size-6!"
                         :disabled="starting"
                         @click="start"
                     >
@@ -101,7 +129,7 @@ const rules = [
             </div>
         </section>
 
-        <div class="grid gap-4 sm:grid-cols-3">
+        <div class="grid gap-4 sm:grid-cols-2">
             <GlowCard>
                 <div class="flex items-center gap-3">
                     <div
@@ -111,10 +139,13 @@ const rules = [
                     </div>
                     <div>
                         <p class="text-2xl font-bold">
-                            {{ test.question_count }}
+                            {{ test.knowledge_count }}
+                            <span class="text-muted-foreground text-base"
+                                >+ {{ test.attitude_count }}</span
+                            >
                         </p>
                         <p class="text-muted-foreground text-xs">
-                            Soal pilihan ganda
+                            Soal pengetahuan + pernyataan sikap
                         </p>
                     </div>
                 </div>
@@ -134,69 +165,49 @@ const rules = [
                     </div>
                 </div>
             </GlowCard>
-            <GlowCard>
-                <div class="flex items-center gap-3">
-                    <div
-                        class="bg-accent text-primary flex size-11 items-center justify-center rounded-xl"
-                    >
-                        <Layers class="size-5" />
-                    </div>
-                    <div>
-                        <p class="text-2xl font-bold">
-                            {{ test.topics.length }}
-                        </p>
-                        <p class="text-muted-foreground text-xs">Topik PPI</p>
-                    </div>
-                </div>
-            </GlowCard>
         </div>
 
-        <div class="grid gap-4 lg:grid-cols-2">
-            <GlowCard
-                title="Cakupan Materi"
-                subtitle="Jumlah soal pada setiap topik"
-            >
-                <ul class="flex flex-col gap-2">
-                    <li
-                        v-for="(topic, i) in test.topics"
-                        :key="topic.title"
-                        class="bg-secondary/50 flex items-center justify-between rounded-xl px-4 py-3"
-                    >
-                        <span class="flex items-center gap-3 font-medium">
-                            <span
-                                class="bg-primary text-primary-foreground flex size-7 items-center justify-center rounded-full text-xs"
-                                >{{ i + 1 }}</span
-                            >
-                            {{ topic.title }}
-                        </span>
-                        <span class="text-muted-foreground text-sm"
-                            >{{ topic.total }} soal</span
-                        >
-                    </li>
-                </ul>
-            </GlowCard>
-
-            <GlowCard title="Petunjuk Pengerjaan">
-                <ul class="flex flex-col gap-3">
-                    <li
-                        v-for="rule in rules"
-                        :key="rule"
-                        class="flex items-start gap-3 text-sm"
-                    >
-                        <CircleHelp
-                            class="text-primary mt-0.5 size-4 shrink-0"
-                        />
-                        {{ rule }}
-                    </li>
-                </ul>
-                <p
-                    class="bg-accent text-accent-foreground rounded-xl p-3 text-xs"
+        <div
+            class="border-primary/30 bg-accent text-accent-foreground flex items-start gap-3 rounded-2xl border p-4 md:p-5"
+        >
+            <BookLock class="text-primary mt-0.5 size-6 shrink-0" />
+            <p class="text-base leading-relaxed">
+                <strong
+                    >Materi Belajar dan Latihan Soal akan muncul setelah Anda
+                    menyelesaikan pre-test.</strong
                 >
-                    Setelah selesai, Anda akan melihat skor dan persentase per
-                    topik, lalu sistem merekomendasikan materi yang perlu
-                    dipelajari lebih dulu.
-                </p>
-            </GlowCard>
+                Hasil pre-test menentukan materi mana yang perlu Anda pelajari
+                lebih dulu.
+            </p>
         </div>
+
+        <GlowCard title="Petunjuk Pengerjaan" class="md:p-7">
+            <ol class="flex flex-col gap-5">
+                <li
+                    v-for="(rule, i) in rules"
+                    :key="rule.title"
+                    class="flex items-start gap-4"
+                >
+                    <span
+                        class="bg-primary text-primary-foreground flex size-9 shrink-0 items-center justify-center rounded-full text-base font-bold"
+                        >{{ i + 1 }}</span
+                    >
+                    <span class="flex flex-col gap-0.5">
+                        <span class="text-base font-semibold">{{
+                            rule.title
+                        }}</span>
+                        <span
+                            class="text-muted-foreground text-base leading-relaxed"
+                            >{{ rule.text }}</span
+                        >
+                    </span>
+                </li>
+            </ol>
+            <p class="bg-secondary/60 rounded-xl p-4 text-base leading-relaxed">
+                Setelah selesai, Anda akan melihat skor pengetahuan (KKM
+                {{ test.passing_score }}) dan skor sikap. Setiap komponen dengan
+                jawaban salah menjadi prioritas belajar Anda.
+            </p>
+        </GlowCard>
     </div>
 </template>

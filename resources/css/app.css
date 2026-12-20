@@ -94,43 +94,43 @@
 }
 
 :root {
-    /* SERUNI-IPC theme: biru muda (#76C0EC) dan putih, kesan digital */
+    /* SERUNI-IPC: biru (#1E88E5) di atas navy bersirkuit, layar aplikasi putih berbingkai biru menyala */
     --background: hsl(0 0% 100%);
-    --foreground: hsl(222 47% 15%);
+    --foreground: #0f2547;
     --card: hsl(0 0% 100%);
-    --card-foreground: hsl(222 47% 15%);
+    --card-foreground: #0f2547;
     --popover: hsl(0 0% 100%);
-    --popover-foreground: hsl(222 47% 15%);
-    --primary: hsl(202 76% 69%);
-    --primary-foreground: hsl(222 47% 15%);
-    --secondary: hsl(202 40% 94%);
-    --secondary-foreground: hsl(222 47% 20%);
-    --muted: hsl(202 30% 96%);
-    --muted-foreground: hsl(215 20% 45%);
-    --accent: hsl(202 90% 94%);
-    --accent-foreground: hsl(202 80% 25%);
+    --popover-foreground: #0f2547;
+    --primary: #1e88e5;
+    --primary-foreground: #ffffff;
+    --secondary: #eaf3fc;
+    --secondary-foreground: hsl(214 60% 22%);
+    --muted: #f2f8fd;
+    --muted-foreground: #5b6f8c;
+    --accent: #e3f2fd;
+    --accent-foreground: #0d47a1;
     --destructive: hsl(0 78% 55%);
     --destructive-foreground: hsl(0 0% 98%);
-    --border: hsl(202 32% 89%);
-    --input: hsl(202 32% 87%);
-    --ring: hsl(202 80% 55%);
-    --chart-1: hsl(202 76% 69%);
-    --chart-2: hsl(199 89% 48%);
-    --chart-3: hsl(224 71% 40%);
-    --chart-4: hsl(190 90% 75%);
-    --chart-5: hsl(215 25% 55%);
+    --border: #d6e6f5;
+    --input: #cfe0f1;
+    --ring: #1e88e5;
+    --chart-1: #1e88e5;
+    --chart-2: #29b6f6;
+    --chart-3: #0d47a1;
+    --chart-4: #4dd0e1;
+    --chart-5: #5c7ea8;
     --radius: 0.75rem;
-    --sidebar-background: #90caf9;
-    --sidebar-foreground: hsl(215 60% 16%);
-    --sidebar-primary: hsl(215 65% 28%);
-    --sidebar-primary-foreground: hsl(0 0% 100%);
-    --sidebar-accent: #cde7fc;
-    --sidebar-accent-foreground: hsl(215 70% 20%);
-    --sidebar-border: hsl(210 60% 60% / 0.45);
-    --sidebar-ring: hsl(215 65% 28%);
-    --sidebar: #90caf9;
+    --sidebar-background: #0b2a5b;
+    --sidebar-foreground: #dbeafe;
+    --sidebar-primary: #1e88e5;
+    --sidebar-primary-foreground: #ffffff;
+    --sidebar-accent: #1565c0;
+    --sidebar-accent-foreground: #ffffff;
+    --sidebar-border: rgb(56 189 248 / 0.25);
+    --sidebar-ring: #42a5f5;
+    --sidebar: #0b2a5b;
 
-    --glow: hsl(202 90% 70%);
+    --glow: #42a5f5;
     --success: hsl(150 70% 40%);
     --warning: hsl(38 92% 50%);
 }
@@ -157,6 +157,245 @@
 
 @utility bg-grid-glow {
     background-image:
-        radial-gradient(ellipse at top left, color-mix(in srgb, var(--glow) 12%, transparent), transparent 55%),
-        radial-gradient(ellipse at bottom right, hsl(212 90% 60% / 0.12), transparent 55%);
+        radial-gradient(
+            ellipse at top left,
+            color-mix(in srgb, var(--glow) 12%, transparent),
+            transparent 55%
+        ),
+        radial-gradient(
+            ellipse at bottom right,
+            hsl(212 90% 60% / 0.12),
+            transparent 55%
+        );
+}
+
+/* Latar navy dengan pola sirkuit biru menyala (desain "Alur Belajar SERUNI-IPC"). */
+@utility bg-seruni {
+    background-color: #061b3d;
+    background-image:
+        radial-gradient(
+            ellipse at 15% 0%,
+            rgb(30 136 229 / 0.35),
+            transparent 55%
+        ),
+        radial-gradient(
+            ellipse at 90% 100%,
+            rgb(41 182 246 / 0.25),
+            transparent 50%
+        ),
+        url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='260' height='260' fill='none' stroke='%2338bdf8' stroke-opacity='0.22' stroke-width='1.4'%3E%3Cpath d='M0 40h60l20 20h60M140 60v50l20 20h100M30 260v-60l30-30h70M200 0v40l-20 20M260 190h-50l-20 20v50M90 130h40'/%3E%3Ccircle cx='140' cy='60' r='3' fill='%2338bdf8' fill-opacity='0.5'/%3E%3Ccircle cx='130' cy='170' r='3' fill='%2338bdf8' fill-opacity='0.5'/%3E%3Ccircle cx='180' cy='60' r='2.5'/%3E%3Ccircle cx='190' cy='210' r='3' fill='%2338bdf8' fill-opacity='0.5'/%3E%3Ccircle cx='90' cy='130' r='2.5'/%3E%3C/svg%3E"),
+        linear-gradient(180deg, #071d44, #04122b);
+    background-attachment: fixed;
+}
+
+/* Bingkai "layar aplikasi" berpendar biru seperti di mockup. */
+@utility seruni-frame {
+    border: 2px solid rgb(56 189 248 / 0.75);
+    box-shadow:
+        0 0 0 4px rgb(14 116 203 / 0.25),
+        0 0 28px rgb(56 189 248 / 0.45),
+        0 30px 70px -30px rgb(0 0 0 / 0.7);
+}
+
+/* Panel admin: latar sidebar bersirkuit, area konten berbingkai biru menyala. */
+[data-slot='sidebar-wrapper'] {
+    @apply bg-seruni;
+}
+[data-slot='sidebar-inset'] {
+    @apply seruni-frame;
+}
+
+/* ===== Konten materi: warna mengikuti komponen (--modul / --modul-tua di-set dari moduleTheme) ===== */
+.materi-konten {
+    --modul: #1e88e5;
+    --modul-tua: #0d47a1;
+    color: #334155;
+    font-size: 0.95rem;
+    line-height: 1.75;
+}
+.materi-konten > :first-child {
+    margin-top: 0;
+}
+.materi-konten h2 {
+    margin-top: 2rem;
+    padding: 0.55rem 0.9rem;
+    border-left: 5px solid var(--modul);
+    border-radius: 0.75rem;
+    background: linear-gradient(
+        90deg,
+        color-mix(in oklab, var(--modul) 16%, white),
+        transparent 85%
+    );
+    color: var(--modul-tua);
+    font-size: 1.15rem;
+    font-weight: 800;
+    line-height: 1.35;
+}
+.materi-konten h3 {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin-top: 1.4rem;
+    color: var(--modul);
+    font-weight: 700;
+}
+.materi-konten h3::before {
+    content: '';
+    width: 0.55rem;
+    height: 0.55rem;
+    flex-shrink: 0;
+    border-radius: 9999px;
+    background: var(--modul);
+}
+.materi-konten p {
+    margin-top: 0.7rem;
+}
+.materi-konten strong {
+    color: var(--modul-tua);
+    font-weight: 700;
+}
+.materi-konten sup {
+    margin-left: 0.1rem;
+    color: var(--modul);
+    font-size: 0.68em;
+    font-weight: 700;
+}
+.materi-konten ol {
+    counter-reset: langkah;
+    margin-top: 0.7rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.4rem;
+}
+.materi-konten ol > li {
+    counter-increment: langkah;
+    position: relative;
+    padding-left: 2.1rem;
+}
+.materi-konten ol > li::before {
+    content: counter(langkah);
+    position: absolute;
+    left: 0;
+    top: 0.15rem;
+    display: grid;
+    place-items: center;
+    width: 1.5rem;
+    height: 1.5rem;
+    border-radius: 9999px;
+    background: color-mix(in oklab, var(--modul) 15%, white);
+    color: var(--modul-tua);
+    font-size: 0.75rem;
+    font-weight: 800;
+}
+.materi-konten ul:not(.poin-penting) {
+    margin-top: 0.7rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.4rem;
+}
+.materi-konten ul:not(.poin-penting) > li {
+    position: relative;
+    padding-left: 1.4rem;
+}
+.materi-konten ul:not(.poin-penting) > li::before {
+    content: '';
+    position: absolute;
+    left: 0.3rem;
+    top: 0.62rem;
+    width: 0.5rem;
+    height: 0.5rem;
+    border-radius: 0.15rem;
+    background: var(--modul);
+    transform: rotate(45deg);
+}
+.materi-konten blockquote {
+    margin-top: 1rem;
+    padding: 0.85rem 1rem;
+    border-radius: 0.9rem;
+    border: 1px solid #fde68a;
+    background: #fffbeb;
+    color: #78350f;
+    font-size: 0.9rem;
+}
+.materi-konten blockquote strong {
+    color: #92400e;
+}
+.materi-konten figure {
+    margin: 1.25rem 0;
+}
+.materi-konten figure img {
+    width: 100%;
+    height: auto;
+    border-radius: 1.1rem;
+    box-shadow: 0 6px 20px -8px
+        color-mix(in oklab, var(--modul) 45%, transparent);
+}
+.materi-konten figcaption {
+    margin-top: 0.45rem;
+    color: #64748b;
+    font-size: 0.78rem;
+    font-style: italic;
+    text-align: center;
+}
+.materi-konten table {
+    width: 100%;
+    overflow: hidden;
+    margin-top: 0.9rem;
+    border-radius: 0.9rem;
+    border: 1px solid color-mix(in oklab, var(--modul) 25%, white);
+    border-collapse: separate;
+    border-spacing: 0;
+    font-size: 0.82rem;
+    line-height: 1.5;
+}
+.materi-konten th {
+    background: var(--modul);
+    color: #fff;
+    padding: 0.55rem 0.7rem;
+    text-align: left;
+    font-weight: 700;
+}
+.materi-konten td {
+    padding: 0.55rem 0.7rem;
+    vertical-align: top;
+    border-top: 1px solid color-mix(in oklab, var(--modul) 15%, white);
+}
+.materi-konten tbody tr:nth-child(even) td {
+    background: color-mix(in oklab, var(--modul) 6%, white);
+}
+.materi-konten .sumber-tabel {
+    margin-top: 0.35rem;
+    color: #94a3b8;
+    font-size: 0.72rem;
+}
+.materi-konten .warna-limbah {
+    display: inline-block;
+    width: 0.7rem;
+    height: 0.7rem;
+    margin-right: 0.4rem;
+    border-radius: 0.2rem;
+    vertical-align: -0.05rem;
+}
+
+/* Poin penting di materi (sebelumnya "Penguatan dari Soal Pengetahuan dan Sikap"): teks biru, penanda "*". */
+ul.poin-penting {
+    list-style-type: '*  ';
+    margin-top: 1.5rem;
+    padding: 0.9rem 1rem 0.9rem 2rem;
+    border-radius: 1rem;
+    border: 1px dashed #90caf9;
+    background: #f0f7ff;
+    display: flex;
+    flex-direction: column;
+    gap: 0.45rem;
+}
+ul.poin-penting li {
+    color: #1565c0;
+}
+ul.poin-penting li strong {
+    color: #0d47a1;
+}
+ul.poin-penting li::marker {
+    color: #1e88e5;
+    font-weight: 800;
 }

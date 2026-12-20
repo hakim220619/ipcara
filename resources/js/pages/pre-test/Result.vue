@@ -1,198 +1,113 @@
 <script setup lang="ts">
-import { Head, Link } from "@inertiajs/vue3";
+import { Head, Link } from '@inertiajs/vue3';
 import {
+    ArrowDown,
     ArrowRight,
+    Info,
     Award,
     CheckCircle2,
     Clock,
-    BookOpen,
-    Lightbulb,
     Sparkles,
     XCircle,
-} from "@lucide/vue";
-import { computed } from "vue";
-import GlowCard from "@/components/seruni-ipc/GlowCard.vue";
-import ProgressBar from "@/components/seruni-ipc/ProgressBar.vue";
-import StatRing from "@/components/seruni-ipc/StatRing.vue";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { index as materiIndex, show as materiShow } from "@/routes/materi";
-import { result as preTestResult } from "@/routes/pre-test";
+} from '@lucide/vue';
+import { computed } from 'vue';
+import { shortModuleTitle } from '@/lib/moduleLabel';
+import GlowCard from '@/components/seruni-ipc/GlowCard.vue';
+import ProgressBar from '@/components/seruni-ipc/ProgressBar.vue';
+import RadarChart from '@/components/seruni-ipc/RadarChart.vue';
+import ScoreBarChart from '@/components/seruni-ipc/ScoreBarChart.vue';
+import StatRing from '@/components/seruni-ipc/StatRing.vue';
+import {
+    plan as preTestPlan,
+    result as preTestResult,
+} from '@/routes/pre-test';
 
-type Level = "rendah" | "sedang" | "tinggi";
-type Focus = "pengetahuan" | "keterampilan" | "keduanya" | null;
-type Tally = { correct: number; total: number };
+type Status = 'prioritas' | 'dikuasai' | 'pelengkap' | 'tidak_diukur';
 
 const props = defineProps<{
     result: {
         correct: number;
         total: number;
-        total_points: number;
-        max_points: number;
         percent: number;
         passing_score: number;
         is_passed: boolean;
         duration_seconds: number | null;
         finished_at: string | null;
     };
-    topics: {
+    attitude: {
+        score: number;
+        min: number;
+        max: number;
+        answered: number;
+        dimensions: { name: string; score: number; min: number; max: number }[];
+    } | null;
+    modules: {
         id: number;
         code: string;
         title: string;
+        status: Status;
         correct: number | null;
         total: number | null;
-        score: number;
-        percent: number;
-        level: Level;
-        recommended: boolean;
-        dimensions: { pengetahuan?: Tally; keterampilan?: Tally } | null;
-        focus: Focus;
-        category_note: string | null;
-        start_material: { title: string; slug: string } | null;
+        priority: number | null;
+        material: { title: string; slug: string } | null;
     }[];
-    criteria: {
-        level: Level;
-        label: string;
-        min_score: number;
-        max_score: number;
-    }[];
-    overallLevel: Level;
 }>();
 
 defineOptions({
     layout: {
-        breadcrumbs: [{ title: "Hasil Pre-Test", href: preTestResult() }],
+        breadcrumbs: [{ title: 'Hasil Pre-Test', href: preTestResult() }],
     },
 });
-
-const levelColor: Record<Level, string> = {
-    rendah: "var(--color-destructive)",
-    sedang: "var(--color-warning)",
-    tinggi: "var(--color-success)",
-};
-
-const levelMeta = computed(() => {
-    const meta: Record<Level, { label: string; color: string }> = {
-        rendah: { label: "Rendah", color: levelColor.rendah },
-        sedang: { label: "Sedang", color: levelColor.sedang },
-        tinggi: { label: "Tinggi", color: levelColor.tinggi },
-    };
-    props.criteria.forEach((c) => (meta[c.level].label = c.label));
-    return meta;
-});
-
-const rangeLabel = (c: { min_score: number; max_score: number }) =>
-    `(${Math.round(c.min_score)}–${Math.floor(c.max_score)}%)`;
-
-const recommendedTopics = computed(() =>
-    props.topics
-        .filter((t) => t.recommended)
-        .sort((a, b) => a.percent - b.percent),
-);
-
-// Rencana belajar adaptif per topik (5 soal): 0–2 benar perlu dipelajari, 3–4 benar perlu penguatan, 5/5 sudah dikuasai.
-const planGroups = computed(() =>
-    (
-        [
-            {
-                level: "rendah",
-                title: "Perlu Dipelajari",
-                rule: "Benar 0–2 dari 5",
-                hint: "Prioritas utama. Materi penguatan + soal remedial.",
-                icon: BookOpen,
-                box: "border-rose-500/40 bg-rose-500/5",
-                chip: "bg-rose-500 text-white",
-                text: "text-rose-600 dark:text-rose-400",
-            },
-            {
-                level: "sedang",
-                title: "Perlu Penguatan",
-                rule: "Benar 3–4 dari 5",
-                hint: "Prioritas berikutnya. Materi penguatan singkat.",
-                icon: Lightbulb,
-                box: "border-amber-500/40 bg-amber-500/5",
-                chip: "bg-amber-500 text-white",
-                text: "text-amber-600 dark:text-amber-400",
-            },
-            {
-                level: "tinggi",
-                title: "Sudah Dikuasai",
-                rule: "Benar 5 dari 5",
-                hint: "Langsung lanjut ke materi berikutnya.",
-                icon: CheckCircle2,
-                box: "border-emerald-500/40 bg-emerald-500/5",
-                chip: "bg-emerald-500 text-white",
-                text: "text-emerald-600 dark:text-emerald-400",
-            },
-        ] as const
-    ).map((group) => ({
-        ...group,
-        topics: props.topics
-            .filter((t) => t.level === group.level)
-            .sort((a, b) => a.percent - b.percent),
-    })),
-);
-
-// Status kompetensi dari profil pengetahuan dan keterampilan.
-const focusMeta: Record<
-    NonNullable<Focus> | "dikuasai",
-    { label: string; hint: string; class: string }
-> = {
-    dikuasai: {
-        label: "Dikuasai",
-        hint: "Pengetahuan dan keterampilan sudah baik.",
-        class: "bg-emerald-500/10 text-emerald-700",
-    },
-    pengetahuan: {
-        label: "Penguatan pengetahuan",
-        hint: "Materi penguatan pengetahuan.",
-        class: "bg-amber-500/10 text-amber-700",
-    },
-    keterampilan: {
-        label: "Penguatan keterampilan",
-        hint: "Simulasi/kasus tindakan.",
-        class: "bg-sky-500/10 text-sky-700",
-    },
-    keduanya: {
-        label: "Penguatan keduanya",
-        hint: "Materi penguatan + simulasi/kasus tindakan.",
-        class: "bg-rose-500/10 text-rose-700",
-    },
-};
-
-const topicStatus = (topic: { focus: Focus; dimensions: unknown }) =>
-    topic.dimensions ? focusMeta[topic.focus ?? "dikuasai"] : null;
-
-const tally = (value?: Tally) =>
-    value ? `${value.correct}/${value.total}` : "-";
-
-const dimensionTotal = (dimension: "pengetahuan" | "keterampilan") => {
-    const rows = props.topics
-        .map((t) => t.dimensions?.[dimension])
-        .filter((d): d is Tally => !!d);
-    return rows.length
-        ? tally({
-              correct: rows.reduce((sum, d) => sum + d.correct, 0),
-              total: rows.reduce((sum, d) => sum + d.total, 0),
-          })
-        : "-";
-};
-
-const priorityNumber = (topicId: number) =>
-    recommendedTopics.value.findIndex((t) => t.id === topicId) + 1;
-
-const countByLevel = (level: Level) =>
-    props.topics.filter((t) => t.level === level).length;
 
 const duration = computed(() => {
-    const s = props.result.duration_seconds ?? 0;
+    const s = props.result.duration_seconds;
+    if (!s) return '-';
     return `${Math.floor(s / 60)} mnt ${s % 60} dtk`;
 });
 
-const formatNumber = (value: number) =>
-    Number.isInteger(value) ? String(value) : value.toFixed(1);
+// Skor per topik yang diukur langsung di pre-test (untuk grafik batang & radar).
+const measured = computed(() =>
+    props.modules
+        .filter((m) => m.total)
+        .map((m) => ({
+            ...m,
+            percent: Math.round(((m.correct ?? 0) / (m.total ?? 1)) * 100),
+        })),
+);
+const bars = computed(() =>
+    measured.value.map((m) => ({
+        label: shortModuleTitle(m.title),
+        title: m.title,
+        value: m.percent,
+        color:
+            m.status === 'prioritas'
+                ? 'linear-gradient(180deg, #38bdf8, #2563eb)'
+                : 'linear-gradient(180deg, #5eead4, #0ea5e9)',
+    })),
+);
 
-const formatPercent = (value: number) => `${formatNumber(value)}%`;
+// Kebutuhan belajar: makin rendah skor, makin tinggi kebutuhan belajar.
+const learningNeed = computed(() => {
+    const p = props.result.percent;
+    if (p >= props.result.passing_score)
+        return { label: 'Rendah', class: 'text-emerald-600' };
+    if (p >= 60) return { label: 'Sedang', class: 'text-amber-500' };
+    return { label: 'Tinggi', class: 'text-rose-600' };
+});
+
+const requiredCount = computed(
+    () => props.modules.filter((m) => m.priority !== null).length,
+);
+
+const attitudePercent = computed(() =>
+    props.attitude
+        ? Math.round(
+              ((props.attitude.score - props.attitude.min) /
+                  (props.attitude.max - props.attitude.min)) *
+                  100,
+          )
+        : 0,
+);
 </script>
 
 <template>
@@ -213,68 +128,149 @@ const formatPercent = (value: number) => `${formatNumber(value)}%`;
             </p>
         </div>
 
+        <a
+            href="#langkah-berikutnya"
+            class="flex items-center gap-4 rounded-2xl border-2 border-amber-300 bg-amber-50 p-4 text-amber-900 shadow-sm transition hover:bg-amber-100 md:p-5"
+        >
+            <span
+                class="flex size-12 shrink-0 items-center justify-center rounded-full bg-amber-400 text-white shadow-md"
+            >
+                <Info class="size-7" />
+            </span>
+            <span class="flex-1 text-base leading-relaxed md:text-lg">
+                <strong>Petunjuk:</strong> lihat hasil pre-test Anda di bawah,
+                lalu klik tombol
+                <strong class="rounded-md bg-blue-600 px-2 py-0.5 text-white"
+                    >LANGKAH BERIKUTNYA</strong
+                >
+                di bagian paling bawah halaman untuk melihat rencana belajar
+                Anda.
+            </span>
+            <ArrowDown class="size-7 shrink-0 animate-bounce text-amber-500" />
+        </a>
+
+        <GlowCard class="gap-6 md:p-7">
+            <div
+                class="rounded-2xl border border-sky-100 bg-gradient-to-r from-sky-50 to-white px-5 py-4"
+            >
+                <p class="text-2xl font-extrabold tracking-tight md:text-3xl">
+                    Skor Anda:
+                    <span :class="learningNeed.class"
+                        >{{ Math.round(result.percent) }}%</span
+                    >
+                    <span class="text-lg font-bold md:text-2xl">
+                        (Kebutuhan Belajar:
+                        <span :class="learningNeed.class">{{
+                            learningNeed.label
+                        }}</span
+                        >)</span
+                    >
+                </p>
+            </div>
+
+            <div class="grid gap-6 md:grid-cols-[1.4fr_1fr]">
+                <div>
+                    <p class="mb-3 text-center text-sm font-bold">
+                        Skor per Topik
+                    </p>
+                    <ScoreBarChart :data="bars" />
+                </div>
+                <div>
+                    <p class="mb-3 text-center text-sm font-bold">
+                        Skor per Topik
+                    </p>
+                    <RadarChart
+                        :data="
+                            measured.map((m) => ({
+                                label: shortModuleTitle(m.title),
+                                value: m.percent,
+                            }))
+                        "
+                    />
+                </div>
+            </div>
+
+            <ul class="flex flex-col gap-2 border-t pt-4">
+                <li
+                    v-for="m in measured"
+                    :key="m.id"
+                    class="grid grid-cols-[11rem_1fr_auto] items-center gap-3 text-sm"
+                >
+                    <span
+                        class="w-fit rounded-md px-2 py-1 text-xs font-bold text-white"
+                        :class="
+                            m.status === 'prioritas'
+                                ? 'bg-rose-600'
+                                : 'bg-emerald-600'
+                        "
+                        >{{
+                            m.status === 'prioritas'
+                                ? 'Butuh Perhatian Khusus'
+                                : 'Sangat Baik'
+                        }}</span
+                    >
+                    <span class="truncate"
+                        >Tingkat pemahaman mahasiswa ·
+                        <strong>{{ m.title }}</strong></span
+                    >
+                    <span
+                        class="rounded-md px-2 py-1 text-xs font-semibold tabular-nums"
+                        :class="
+                            m.percent >= 80
+                                ? 'bg-emerald-100 text-emerald-700'
+                                : m.percent >= 60
+                                  ? 'bg-amber-100 text-amber-700'
+                                  : 'bg-rose-100 text-rose-700'
+                        "
+                        >{{ m.percent }}%</span
+                    >
+                </li>
+            </ul>
+        </GlowCard>
+
         <GlowCard class="md:p-7">
             <div
                 class="flex flex-col items-center gap-6 md:flex-row md:items-center md:gap-10"
             >
                 <StatRing
                     :value="result.percent"
-                    :size="168"
+                    :size="150"
                     :stroke="14"
-                    :color="levelMeta[props.overallLevel].color"
-                    label="Persentase keseluruhan"
+                    label="Skor pengetahuan"
+                    :color="
+                        result.is_passed
+                            ? 'var(--color-success)'
+                            : 'var(--color-warning)'
+                    "
                 />
                 <div
                     class="grid w-full flex-1 gap-3 sm:grid-cols-2 xl:grid-cols-4"
                 >
                     <div class="bg-secondary/60 rounded-2xl p-4">
-                        <p class="text-muted-foreground text-xs">Total Nilai</p>
+                        <p class="text-muted-foreground text-xs">
+                            Skor Pengetahuan
+                        </p>
                         <p class="mt-1 text-3xl font-bold tabular-nums">
-                            {{ formatNumber(result.total_points)
+                            {{ Math.round(result.percent)
                             }}<span class="text-muted-foreground text-lg"
-                                >/{{ result.max_points }}</span
+                                >/100</span
                             >
                         </p>
                         <p class="text-muted-foreground text-xs">
-                            jumlah nilai {{ topics.length }} topik
+                            {{ result.correct }} dari {{ result.total }} soal
+                            benar × 4 poin
                         </p>
                     </div>
                     <div class="bg-secondary/60 rounded-2xl p-4">
                         <p class="text-muted-foreground text-xs">
-                            Persentase Keseluruhan
-                        </p>
-                        <p class="mt-1 text-3xl font-bold tabular-nums">
-                            {{ formatPercent(result.percent) }}
+                            Status KKM {{ result.passing_score }}
                         </p>
                         <p
-                            class="text-xs font-medium"
-                            :style="{
-                                color: levelMeta[props.overallLevel].color,
-                            }"
-                        >
-                            Kemampuan {{ levelMeta[props.overallLevel].label }}
-                        </p>
-                    </div>
-                    <div class="bg-secondary/60 rounded-2xl p-4">
-                        <p class="text-muted-foreground text-xs">
-                            Jawaban Benar
-                        </p>
-                        <p class="mt-1 text-3xl font-bold tabular-nums">
-                            {{ result.correct
-                            }}<span class="text-muted-foreground text-lg"
-                                >/{{ result.total }}</span
-                            >
-                        </p>
-                        <p class="text-muted-foreground text-xs">soal</p>
-                    </div>
-                    <div class="bg-secondary/60 rounded-2xl p-4">
-                        <p class="text-muted-foreground text-xs">Status</p>
-                        <p
-                            class="mt-1 flex items-center gap-1.5 text-lg font-semibold"
+                            class="mt-1 flex items-center gap-1.5 text-lg font-bold"
                             :class="
                                 result.is_passed
                                     ? 'text-success'
-                                    : 'text-destructive'
+                                    : 'text-warning'
                             "
                         >
                             <CheckCircle2
@@ -282,409 +278,132 @@ const formatPercent = (value: number) => `${formatNumber(value)}%`;
                                 class="size-5"
                             />
                             <XCircle v-else class="size-5" />
-                            {{ result.is_passed ? "Tuntas" : "Belum tuntas" }}
+                            {{
+                                result.is_passed
+                                    ? 'Mencapai KKM'
+                                    : 'Belum mencapai KKM'
+                            }}
+                        </p>
+                        <p class="text-muted-foreground text-xs">
+                            {{
+                                result.is_passed
+                                    ? 'Jalur cepat: tetap pelajari modul dari soal yang salah.'
+                                    : 'Ikuti modul prioritas belajar di bawah.'
+                            }}
+                        </p>
+                    </div>
+                    <div class="bg-secondary/60 rounded-2xl p-4">
+                        <p class="text-muted-foreground text-xs">
+                            Skor Sikap (ASPS)
                         </p>
                         <p
-                            class="text-muted-foreground mt-1 flex items-center gap-1 text-xs"
+                            v-if="attitude"
+                            class="mt-1 text-3xl font-bold tabular-nums"
                         >
-                            <Clock class="size-3" /> {{ duration }} · KKM
-                            {{ result.passing_score }}%
+                            {{ attitude.score
+                            }}<span class="text-muted-foreground text-lg"
+                                >/{{ attitude.max }}</span
+                            >
+                        </p>
+                        <p v-else class="mt-1 text-3xl font-bold">-</p>
+                        <p class="text-muted-foreground text-xs">
+                            Rentang {{ attitude?.min ?? 34 }}–{{
+                                attitude?.max ?? 170
+                            }}, makin tinggi makin positif
+                        </p>
+                    </div>
+                    <div class="bg-secondary/60 rounded-2xl p-4">
+                        <p class="text-muted-foreground text-xs">
+                            Durasi Pengerjaan
+                        </p>
+                        <p
+                            class="mt-1 flex items-center gap-1.5 text-lg font-bold"
+                        >
+                            <Clock class="text-primary size-5" />
+                            {{ duration }}
+                        </p>
+                        <p class="text-muted-foreground text-xs">
+                            {{ requiredCount }} materi wajib dipelajari
                         </p>
                     </div>
                 </div>
             </div>
         </GlowCard>
 
-        <div class="grid gap-5 lg:grid-cols-[1.6fr_1fr]">
+        <div class="grid gap-4">
             <GlowCard
-                title="Penilaian per Topik"
-                subtitle="Nilai tiap topik 0–100 dan persentasenya, beserta total seluruh topik"
+                title="Profil Sikap (ASPS)"
+                subtitle="Attitude with Standard Precautions Scale, 34 butir skala 1–5"
             >
-                <div class="overflow-x-auto">
-                    <table class="w-full min-w-[760px] text-sm">
-                        <thead>
-                            <tr
-                                class="text-muted-foreground border-b text-left text-xs"
-                            >
-                                <th class="py-2 pr-3 font-medium">Topik</th>
-                                <th class="py-2 pr-3 text-center font-medium">
-                                    Pengetahuan
-                                </th>
-                                <th class="py-2 pr-3 text-center font-medium">
-                                    Keterampilan
-                                </th>
-                                <th class="py-2 pr-3 text-center font-medium">
-                                    Benar
-                                </th>
-                                <th class="py-2 pr-3 text-center font-medium">
-                                    Nilai
-                                </th>
-                                <th class="w-40 py-2 pr-3 font-medium">
-                                    Persentase
-                                </th>
-                                <th class="py-2 pr-3 font-medium">Kategori</th>
-                                <th class="py-2 font-medium">Status</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            <tr
-                                v-for="topic in topics"
-                                :key="topic.id"
-                                class="border-b"
-                            >
-                                <td class="py-3 pr-3">
-                                    <p class="font-medium">{{ topic.title }}</p>
-                                    <Badge
-                                        v-if="topic.recommended"
-                                        class="mt-1 text-[10px]"
-                                        >Direkomendasikan</Badge
-                                    >
-                                </td>
-                                <td class="py-3 pr-3 text-center tabular-nums">
-                                    {{ tally(topic.dimensions?.pengetahuan) }}
-                                </td>
-                                <td class="py-3 pr-3 text-center tabular-nums">
-                                    {{ tally(topic.dimensions?.keterampilan) }}
-                                </td>
-                                <td
-                                    class="text-muted-foreground py-3 pr-3 text-center tabular-nums"
-                                >
-                                    <template v-if="topic.total"
-                                        >{{ topic.correct }}/{{
-                                            topic.total
-                                        }}</template
-                                    >
-                                    <template v-else>-</template>
-                                </td>
-                                <td
-                                    class="py-3 pr-3 text-center text-base font-bold tabular-nums"
-                                    :style="{
-                                        color: levelMeta[topic.level].color,
-                                    }"
-                                >
-                                    {{ formatNumber(topic.score) }}
-                                </td>
-                                <td class="py-3 pr-3">
-                                    <div class="flex items-center gap-2">
-                                        <ProgressBar
-                                            class="flex-1"
-                                            :value="topic.percent"
-                                            :show-value="false"
-                                            :color="
-                                                levelMeta[topic.level].color
-                                            "
-                                        />
-                                        <span
-                                            class="w-12 text-right text-xs tabular-nums"
-                                            >{{
-                                                formatPercent(topic.percent)
-                                            }}</span
-                                        >
-                                    </div>
-                                </td>
-                                <td class="py-3 pr-3">
-                                    <span
-                                        class="text-xs font-medium"
-                                        :style="{
-                                            color: levelMeta[topic.level].color,
-                                        }"
-                                        >{{
-                                            levelMeta[topic.level].label
-                                        }}</span
-                                    >
-                                </td>
-                                <td class="py-3">
-                                    <span
-                                        v-if="topicStatus(topic)"
-                                        class="inline-flex rounded-full px-2 py-0.5 text-[11px] font-medium whitespace-nowrap"
-                                        :class="topicStatus(topic)?.class"
-                                        >{{ topicStatus(topic)?.label }}</span
-                                    >
-                                    <span v-else class="text-muted-foreground"
-                                        >-</span
-                                    >
-                                </td>
-                            </tr>
-                        </tbody>
-                        <tfoot>
-                            <tr class="bg-secondary/60 font-semibold">
-                                <td class="rounded-l-xl px-3 py-3">
-                                    Total Keseluruhan
-                                </td>
-                                <td class="py-3 pr-3 text-center tabular-nums">
-                                    {{ dimensionTotal("pengetahuan") }}
-                                </td>
-                                <td class="py-3 pr-3 text-center tabular-nums">
-                                    {{ dimensionTotal("keterampilan") }}
-                                </td>
-                                <td class="py-3 pr-3 text-center tabular-nums">
-                                    {{ result.correct }}/{{ result.total }}
-                                </td>
-                                <td
-                                    class="py-3 pr-3 text-center text-base tabular-nums"
-                                >
-                                    {{ formatNumber(result.total_points)
-                                    }}<span
-                                        class="text-muted-foreground text-xs font-normal"
-                                        >/{{ result.max_points }}</span
-                                    >
-                                </td>
-                                <td class="py-3 pr-3">
-                                    <div class="flex items-center gap-2">
-                                        <ProgressBar
-                                            class="flex-1"
-                                            :value="result.percent"
-                                            :show-value="false"
-                                            :color="
-                                                levelMeta[props.overallLevel]
-                                                    .color
-                                            "
-                                        />
-                                        <span
-                                            class="w-12 text-right text-xs tabular-nums"
-                                            >{{
-                                                formatPercent(result.percent)
-                                            }}</span
-                                        >
-                                    </div>
-                                </td>
-                                <td class="py-3 pr-3">
-                                    <span
-                                        class="text-xs"
-                                        :style="{
-                                            color: levelMeta[props.overallLevel]
-                                                .color,
-                                        }"
-                                        >{{
-                                            levelMeta[props.overallLevel].label
-                                        }}</span
-                                    >
-                                </td>
-                                <td class="rounded-r-xl py-3"></td>
-                            </tr>
-                        </tfoot>
-                    </table>
-                </div>
-                <p class="text-muted-foreground text-xs">
-                    Persentase keseluruhan = total nilai ÷ nilai maksimum ({{
-                        result.max_points
-                    }}) × 100%.
-                </p>
-                <div class="text-muted-foreground flex flex-wrap gap-4 text-xs">
-                    <span
-                        v-for="c in criteria"
-                        :key="c.level"
-                        class="inline-flex items-center gap-1.5"
-                    >
-                        <span
-                            class="size-2.5 rounded-full"
-                            :style="{ background: levelColor[c.level] }"
-                        ></span>
-                        {{ c.label }} {{ rangeLabel(c) }}
-                    </span>
-                </div>
-            </GlowCard>
-
-            <GlowCard
-                title="Hasil Analisis Adaptif"
-                subtitle="Kategori setiap topik berdasarkan nilai pre-test"
-            >
-                <div class="grid grid-cols-3 gap-2 text-center">
-                    <div class="rounded-2xl bg-rose-500/10 p-3">
-                        <p
-                            class="text-2xl font-bold text-rose-600 tabular-nums dark:text-rose-400"
-                        >
-                            {{ countByLevel("rendah") }}
-                        </p>
-                        <p
-                            class="text-muted-foreground text-[11px] leading-tight"
-                        >
-                            Perlu dipelajari
-                        </p>
-                    </div>
-                    <div class="rounded-2xl bg-amber-500/10 p-3">
-                        <p
-                            class="text-2xl font-bold text-amber-600 tabular-nums dark:text-amber-400"
-                        >
-                            {{ countByLevel("sedang") }}
-                        </p>
-                        <p
-                            class="text-muted-foreground text-[11px] leading-tight"
-                        >
-                            Perlu penguatan
-                        </p>
-                    </div>
-                    <div class="rounded-2xl bg-emerald-500/10 p-3">
-                        <p
-                            class="text-2xl font-bold text-emerald-600 tabular-nums dark:text-emerald-400"
-                        >
-                            {{ countByLevel("tinggi") }}
-                        </p>
-                        <p
-                            class="text-muted-foreground text-[11px] leading-tight"
-                        >
-                            Sudah dikuasai
-                        </p>
-                    </div>
-                </div>
-
-                <ol v-if="recommendedTopics.length" class="flex flex-col gap-2">
-                    <li
-                        v-for="(topic, i) in recommendedTopics"
-                        :key="topic.id"
-                        class="bg-secondary/50 flex items-center gap-3 rounded-xl px-4 py-3"
-                    >
-                        <span
-                            class="bg-primary text-primary-foreground flex size-7 shrink-0 items-center justify-center rounded-full text-xs font-semibold"
-                            >{{ i + 1 }}</span
-                        >
-                        <span class="flex-1 text-sm font-medium">{{
-                            topic.title
-                        }}</span>
-                        <span
-                            class="text-sm font-bold tabular-nums"
-                            :style="{ color: levelMeta[topic.level].color }"
-                            >{{ formatPercent(topic.percent) }}</span
-                        >
-                    </li>
-                </ol>
-                <div
-                    v-else
-                    class="bg-accent text-accent-foreground flex items-start gap-3 rounded-xl p-4 text-sm"
-                >
-                    <Sparkles class="mt-0.5 size-4 shrink-0" />
-                    Luar biasa! Semua topik sudah dikuasai (5/5 benar). Tidak
-                    ada topik prioritas; materi tetap dapat dibuka untuk
-                    pendalaman.
-                </div>
-
-                <Button
-                    size="lg"
-                    class="mt-auto w-full shadow-[0_0_18px_var(--color-glow)]"
-                    as-child
-                >
-                    <Link
-                        :href="
-                            recommendedTopics[0]?.start_material
-                                ? materiShow(
-                                      recommendedTopics[0].start_material.slug,
-                                  )
-                                : materiIndex()
+                <template v-if="attitude">
+                    <ProgressBar
+                        v-for="dimension in attitude.dimensions"
+                        :key="dimension.name"
+                        :value="
+                            Math.round(
+                                ((dimension.score - dimension.min) /
+                                    (dimension.max - dimension.min)) *
+                                    100,
+                            )
                         "
-                    >
-                        {{
-                            recommendedTopics.length
-                                ? "Mulai dari Prioritas 1"
-                                : "Lihat Materi"
-                        }}
-                        <ArrowRight />
-                    </Link>
-                </Button>
+                        :label="`${dimension.name} · ${dimension.score}/${dimension.max}`"
+                        color="var(--color-chart-2)"
+                    />
+                    <p class="text-muted-foreground text-xs">
+                        Butir pada dimensi hambatan diskor terbalik, sehingga
+                        skor tinggi selalu berarti sikap yang lebih positif.
+                        Posisi skor total Anda:
+                        <strong class="text-foreground"
+                            >{{ attitudePercent }}%</strong
+                        >
+                        dari rentang skala.
+                    </p>
+                </template>
+                <p v-else class="text-muted-foreground text-sm">
+                    Belum ada data sikap.
+                </p>
             </GlowCard>
         </div>
 
-        <!-- Rencana belajar adaptif -->
-        <GlowCard
-            title="Rencana Belajar Adaptif"
-            subtitle="Urutan belajar disusun otomatis dari hasil pre-test Anda"
-            class="md:p-7"
+        <!-- Langkah berikutnya: menuju rencana belajar adaptif -->
+        <section
+            id="langkah-berikutnya"
+            class="relative scroll-mt-24 overflow-hidden rounded-3xl bg-gradient-to-r from-[#1e88e5] via-[#1565c0] to-[#0b2a5b] p-6 text-white shadow-[0_20px_50px_-20px_rgba(13,71,161,0.8)] md:p-10"
         >
-            <div class="grid gap-4 lg:grid-cols-3">
-                <section
-                    v-for="group in planGroups"
-                    :key="group.level"
-                    class="flex flex-col gap-3 rounded-2xl border-2 p-4"
-                    :class="group.box"
+            <div
+                class="absolute -top-16 -right-16 size-64 rounded-full bg-white/10 blur-2xl"
+                aria-hidden="true"
+            ></div>
+            <div
+                class="relative flex flex-col items-center gap-6 text-center md:flex-row md:text-left"
+            >
+                <span
+                    class="flex size-20 shrink-0 items-center justify-center rounded-3xl bg-white/15 ring-2 ring-white/40"
                 >
-                    <div class="flex items-start gap-3">
-                        <span
-                            class="flex size-10 shrink-0 items-center justify-center rounded-xl"
-                            :class="group.chip"
-                        >
-                            <component :is="group.icon" class="size-5" />
-                        </span>
-                        <div>
-                            <p class="font-bold" :class="group.text">
-                                {{ group.title }}
-                            </p>
-                            <p class="text-muted-foreground text-xs">
-                                {{ group.rule }} · {{ group.hint }}
-                            </p>
-                        </div>
-                    </div>
-
-                    <ul v-if="group.topics.length" class="flex flex-col gap-2">
-                        <li
-                            v-for="topic in group.topics"
-                            :key="topic.id"
-                            class="bg-card flex flex-col gap-1.5 rounded-xl border p-3"
-                        >
-                            <div
-                                class="flex items-center justify-between gap-2"
-                            >
-                                <span
-                                    class="flex items-center gap-2 font-medium"
-                                >
-                                    <span
-                                        v-if="priorityNumber(topic.id)"
-                                        class="flex size-5 items-center justify-center rounded-full text-[10px] font-bold"
-                                        :class="group.chip"
-                                        >{{ priorityNumber(topic.id) }}</span
-                                    >
-                                    {{ topic.title }}
-                                </span>
-                                <span
-                                    class="text-sm font-bold tabular-nums"
-                                    :class="group.text"
-                                    >{{ formatPercent(topic.percent) }}</span
-                                >
-                            </div>
-                            <p
-                                v-if="topicStatus(topic) && topic.focus"
-                                class="text-xs"
-                            >
-                                <span
-                                    class="rounded-full px-2 py-0.5 font-medium"
-                                    :class="topicStatus(topic)?.class"
-                                    >{{ topicStatus(topic)?.label }}</span
-                                >
-                                <span class="text-muted-foreground">
-                                    · {{ topicStatus(topic)?.hint }}</span
-                                >
-                            </p>
-                            <p
-                                v-if="
-                                    !topic.start_material && topic.recommended
-                                "
-                                class="text-muted-foreground text-xs italic"
-                            >
-                                Materi topik ini belum tersedia.
-                            </p>
-                            <Link
-                                v-if="topic.start_material"
-                                :href="materiShow(topic.start_material.slug)"
-                                class="text-muted-foreground hover:text-primary inline-flex items-center gap-1 text-xs"
-                            >
-                                {{
-                                    group.level === "tinggi"
-                                        ? "Pendalaman (opsional):"
-                                        : "Mulai dari:"
-                                }}
-                                <span class="font-medium">{{
-                                    topic.start_material.title
-                                }}</span>
-                                <ArrowRight class="size-3" />
-                            </Link>
-                        </li>
-                    </ul>
-                    <p
-                        v-else
-                        class="text-muted-foreground rounded-xl border border-dashed p-3 text-center text-xs"
-                    >
-                        Tidak ada topik pada kategori ini.
+                    <Sparkles class="size-10" />
+                </span>
+                <div class="flex-1">
+                    <p class="text-2xl font-extrabold md:text-3xl">
+                        Langkah Berikutnya
                     </p>
-                </section>
+                    <p class="mt-1 text-base text-white/90 md:text-lg">
+                        Lihat rencana belajar adaptif Anda: modul yang menjadi
+                        prioritas belajar dan modul yang sudah Anda kuasai.
+                    </p>
+                </div>
+                <span class="relative shrink-0">
+                    <span
+                        class="absolute inset-0 animate-ping rounded-2xl bg-white/50"
+                        aria-hidden="true"
+                    ></span>
+                    <Link
+                        :href="preTestPlan()"
+                        class="relative inline-flex h-16 items-center gap-3 rounded-2xl bg-white px-8 text-xl font-extrabold tracking-wide text-[#0d47a1] shadow-[0_0_0_6px_rgba(255,255,255,0.3),0_12px_30px_-8px_rgba(0,0,0,0.5)] transition hover:scale-105 hover:bg-amber-300 md:h-20 md:px-12 md:text-2xl"
+                    >
+                        LANGKAH BERIKUTNYA <ArrowRight class="size-7" />
+                    </Link>
+                </span>
             </div>
-        </GlowCard>
+        </section>
     </div>
 </template>

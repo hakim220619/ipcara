@@ -24,7 +24,7 @@ class QuestionController extends Controller
         $postTestQuestionIds = $this->testQuestionIds(Test::KIND_POST_TEST);
 
         $questions = Question::query()
-            ->with(['topic:id,title,code', 'material:id,title', 'correctOption:id,question_id,label'])
+            ->with(['topic:id,title,code', 'topics:id,code', 'material:id,title', 'correctOption:id,question_id,label'])
             ->when($filters['search'] ?? null, fn ($q, $search) => $q->where('question_text', 'like', "%{$search}%"))
             ->when($filters['topic'] ?? null, fn ($q, $topic) => $q->where('topic_id', $topic))
             ->when($filters['difficulty'] ?? null, fn ($q, $difficulty) => $q->where('difficulty', $difficulty))
@@ -38,7 +38,9 @@ class QuestionController extends Controller
             ->through(fn (Question $q) => [
                 'id' => $q->id,
                 'question_text' => $q->question_text,
-                'topic' => $q->topic?->title,
+                'topic' => $q->isAttitude() ? 'Sikap ASPS · '.$q->subscale : $q->topic?->title,
+                'modules' => $q->topics->pluck('code')->implode(', '),
+                'type' => $q->type,
                 'difficulty' => $q->difficulty,
                 'correct' => $q->correctOption?->label,
                 'is_active' => $q->is_active,
@@ -72,15 +74,12 @@ class QuestionController extends Controller
     {
         DB::transaction(function () use ($request) {
             $question = Question::query()->create([
-                ...$request->safe()->only(['topic_id', 'difficulty', 'question_text', 'explanation', 'source']),
-                ...$this->practiceFields($request),
-                'type' => 'pilihan_ganda',
-                'points' => 1,
+                ...$this->questionFields($request),
                 'is_active' => $request->boolean('is_active', true),
                 'created_by' => $request->user()->id,
             ]);
 
-            $this->syncOptions($question, $request->validated('options'), (int) $request->validated('correct_option'));
+            $this->syncContent($question, $request);
             $this->syncTest($question, Test::KIND_PRE_TEST, $request->boolean('in_pre_test', true));
             $this->syncTest($question, Test::KIND_POST_TEST, $request->boolean('in_post_test'));
         });
@@ -92,12 +91,16 @@ class QuestionController extends Controller
 
     public function edit(Request $request, Question $question): Response
     {
-        $question->load('options');
+        $question->load('options', 'topics:id');
 
         return Inertia::render('admin/soal/Form', [
             'question' => [
                 'id' => $question->id,
+                'type' => $question->type,
                 'topic_id' => $question->topic_id,
+                'module_ids' => $question->topics->pluck('id')->reject(fn ($id) => $id === $question->topic_id)->values(),
+                'subscale' => $question->subscale,
+                'is_reverse' => $question->is_reverse,
                 'difficulty' => $question->difficulty,
                 'question_text' => $question->question_text,
                 'explanation' => $question->explanation,
@@ -108,7 +111,9 @@ class QuestionController extends Controller
                 'material_id' => $question->material_id,
                 'indicator_id' => $question->indicator_id,
                 'practice_role' => $question->practice_role,
-                'options' => $question->options->pluck('option_text')->pad(4, '')->take(4)->values(),
+                'options' => $question->isAttitude()
+                    ? ['', '', '', '']
+                    : $question->options->pluck('option_text')->pad(4, '')->take(4)->values(),
                 'correct_option' => max(0, (int) $question->options->search(fn ($o) => $o->is_correct)),
             ],
             'topics' => $this->topics(),
@@ -121,12 +126,11 @@ class QuestionController extends Controller
     {
         DB::transaction(function () use ($request, $question) {
             $question->update([
-                ...$request->safe()->only(['topic_id', 'difficulty', 'question_text', 'explanation', 'source']),
-                ...$this->practiceFields($request),
+                ...$this->questionFields($request),
                 'is_active' => $request->boolean('is_active'),
             ]);
 
-            $this->syncOptions($question, $request->validated('options'), (int) $request->validated('correct_option'));
+            $this->syncContent($question, $request);
             $this->syncTest($question, Test::KIND_PRE_TEST, $request->boolean('in_pre_test'));
             $this->syncTest($question, Test::KIND_POST_TEST, $request->boolean('in_post_test'));
         });
@@ -143,6 +147,66 @@ class QuestionController extends Controller
         Inertia::flash('toast', ['type' => 'success', 'message' => 'Soal berhasil dihapus.']);
 
         return back();
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function questionFields(QuestionRequest $request): array
+    {
+        if ($request->validated('type') === Question::TYPE_ATTITUDE) {
+            return [
+                'type' => Question::TYPE_ATTITUDE,
+                'topic_id' => null,
+                'dimension' => 'sikap',
+                'subscale' => $request->validated('subscale'),
+                'is_reverse' => $request->boolean('is_reverse'),
+                'difficulty' => 'sedang',
+                'question_text' => $request->validated('question_text'),
+                'explanation' => null,
+                'source' => $request->validated('source'),
+                'points' => 0,
+                'material_id' => null,
+                'indicator_id' => null,
+                'practice_role' => null,
+            ];
+        }
+
+        return [
+            ...$request->safe()->only(['topic_id', 'difficulty', 'question_text', 'explanation', 'source']),
+            ...$this->practiceFields($request),
+            'type' => 'pilihan_ganda',
+            'subscale' => null,
+            'is_reverse' => false,
+        ];
+    }
+
+    /**
+     * Pilihan jawaban dan pemetaan modul. Soal sikap memakai skala 1–5; soal pengetahuan memakai A–D
+     * dan dipetakan ke topik utama serta modul tambahan.
+     */
+    private function syncContent(Question $question, QuestionRequest $request): void
+    {
+        if ($question->isAttitude()) {
+            $scale = ['Sangat Tidak Setuju', 'Tidak Setuju', 'Ragu-Ragu/Netral', 'Setuju', 'Sangat Setuju'];
+
+            foreach ($scale as $idx => $text) {
+                $question->options()->updateOrCreate(
+                    ['label' => (string) ($idx + 1)],
+                    ['option_text' => $text, 'is_correct' => false, 'order' => $idx + 1],
+                );
+            }
+
+            $question->options()->whereNotIn('label', ['1', '2', '3', '4', '5'])->delete();
+            $question->topics()->sync([]);
+
+            return;
+        }
+
+        $this->syncOptions($question, $request->validated('options'), (int) $request->validated('correct_option'));
+        $question->topics()->sync(
+            collect([$question->topic_id])->concat($request->validated('module_ids') ?? [])->filter()->unique()->values()->all(),
+        );
     }
 
     /**
@@ -245,9 +309,9 @@ class QuestionController extends Controller
      */
     private function topics()
     {
-        return Topic::query()->orderBy('order')->get(['id', 'title'])->map(fn (Topic $t) => [
+        return Topic::query()->orderBy('order')->get(['id', 'code', 'title'])->map(fn (Topic $t) => [
             'id' => $t->id,
-            'title' => $t->title,
+            'title' => $t->code.' · '.$t->title,
         ]);
     }
 }

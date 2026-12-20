@@ -28,12 +28,12 @@ class RegistrationTest extends TestCase
     {
         $response = $this->post(route('register.store'), [
             'name' => 'Test User',
-            'username' => 'test_user',
-            'email' => 'test@example.com',
+            'usia' => 20,
+            'jenis_kelamin' => 'P',
+            'email' => 'test.user@gmail.com',
             'nim' => '2024999',
             'semester' => 2,
             'password' => 'password',
-            'password_confirmation' => 'password',
         ]);
 
         $this->assertAuthenticated();

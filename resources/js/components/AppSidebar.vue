@@ -4,6 +4,7 @@ import {
     BookOpenCheck,
     ClipboardCheck,
     ClipboardList,
+    FileSpreadsheet,
     GraduationCap,
     LayoutGrid,
     LineChart,
@@ -30,6 +31,7 @@ import { dashboard } from '@/routes';
 import { dashboard as adminDashboard } from '@/routes/admin';
 import { index as appearanceIndex } from '@/routes/admin/appearance';
 import { index as criteriaIndex } from '@/routes/admin/criteria';
+import { index as exportIndex } from '@/routes/admin/export';
 import { index as questionsIndex } from '@/routes/admin/questions';
 import { index as scoresIndex } from '@/routes/admin/scores';
 import { index as topicsIndex } from '@/routes/admin/topics';
@@ -107,6 +109,7 @@ const adminItems: NavItem[] = [
     },
     { title: 'Kriteria Penilaian', href: criteriaIndex(), icon: Scale },
     { title: 'Nilai Mahasiswa', href: scoresIndex(), icon: GraduationCap },
+    { title: 'Unduh Data', href: exportIndex(), icon: FileSpreadsheet },
     { title: 'Pengguna', href: usersIndex(), icon: UsersRound },
     {
         title: 'Pengaturan Tampilan',
@@ -135,7 +138,7 @@ const homeHref = computed(() => {
                 <SidebarMenuItem>
                     <SidebarMenuButton size="lg" as-child>
                         <Link :href="homeHref">
-                            <AppLogo />
+                            <AppLogo inverse />
                         </Link>
                     </SidebarMenuButton>
                 </SidebarMenuItem>

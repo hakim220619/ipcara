@@ -4,7 +4,6 @@ namespace App\Http\Controllers;
 
 use App\Http\Requests\SubmitPreTestRequest;
 use App\Models\AbilityAssessment;
-use App\Models\Question;
 use App\Models\ScoreCriterion;
 use App\Models\Test;
 use App\Models\TestAttempt;
@@ -12,12 +11,11 @@ use App\Models\Topic;
 use App\Models\User;
 use App\Services\LearningReport;
 use App\Services\PostTestGrader;
+use App\Support\Instrument;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
-use Random\Engine\Mt19937;
-use Random\Randomizer;
 
 class PostTestController extends Controller
 {
@@ -30,27 +28,16 @@ class PostTestController extends Controller
             return to_route('post-test.result');
         }
 
-        $questions = $test->questions()
-            ->where('is_active', true)
-            ->with('topic:id,title,order')
-            ->get(['questions.id', 'questions.topic_id']);
+        $composition = Instrument::composition($test);
 
         return Inertia::render('post-test/Index', [
             'test' => [
                 'title' => $test->title,
                 'description' => $test->description,
                 'duration_minutes' => $test->duration_minutes,
-                'question_count' => $questions->count(),
-                'topics' => $questions
-                    ->groupBy('topic_id')
-                    ->map(fn ($group) => [
-                        'title' => $group->first()->topic->title,
-                        'order' => $group->first()->topic->order,
-                        'total' => $group->count(),
-                    ])
-                    ->sortBy('order')
-                    ->values()
-                    ->map(fn ($t) => ['title' => $t['title'], 'total' => $t['total']]),
+                'passing_score' => $test->passing_score,
+                'question_count' => $composition['knowledge_count'] + $composition['attitude_count'],
+                ...$composition,
             ],
             'materials' => $user->materialCompletion(),
             'unlocked' => $user->canTakePostTest(),
@@ -94,15 +81,6 @@ class PostTestController extends Controller
             return to_route('post-test.index');
         }
 
-        $questions = $test->questions()
-            ->where('is_active', true)
-            ->with(['options:id,question_id,label,option_text,order', 'topic:id,title'])
-            ->get();
-
-        if ($test->shuffle_questions) {
-            $questions = collect((new Randomizer(new Mt19937($attempt->id)))->shuffleArray($questions->all()));
-        }
-
         $deadline = $test->duration_minutes
             ? $attempt->started_at->copy()->addMinutes($test->duration_minutes)
             : null;
@@ -111,16 +89,7 @@ class PostTestController extends Controller
             'attemptId' => $attempt->id,
             'title' => $test->title,
             'deadline' => $deadline?->toIso8601String(),
-            'questions' => $questions->values()->map(fn (Question $q) => [
-                'id' => $q->id,
-                'text' => $q->question_text,
-                'topic' => $q->topic?->title,
-                'options' => $q->options->map(fn ($o) => [
-                    'id' => $o->id,
-                    'label' => $o->label,
-                    'text' => $o->option_text,
-                ]),
-            ]),
+            'questions' => Instrument::questions($test, $attempt),
         ]);
     }
 
@@ -157,7 +126,8 @@ class PostTestController extends Controller
             ->whereHas('test', fn ($q) => $q->where('kind', Test::KIND_PRE_TEST))
             ->latest('id')
             ->first();
-        $preScores = $preTestAttempt?->abilityAssessments()->pluck('score', 'topic_id') ?? collect();
+        $preAssessments = $preTestAttempt?->abilityAssessments()->get()->keyBy('topic_id') ?? collect();
+        $preScores = $preAssessments->map(fn (AbilityAssessment $a) => $a->score);
 
         $topics = Topic::query()
             ->whereIn('id', $perTopic->keys())
@@ -170,6 +140,7 @@ class PostTestController extends Controller
                 ...$perTopic[$topic->id],
                 'percent' => $perTopic[$topic->id]['score'],
                 'level' => AbilityAssessment::classify($perTopic[$topic->id]['score'])['level'],
+                'pre_correct' => $preAssessments[$topic->id]->detail['correct'] ?? null,
                 'pre_score' => isset($preScores[$topic->id]) ? (float) $preScores[$topic->id] : null,
             ]);
 
@@ -181,6 +152,7 @@ class PostTestController extends Controller
                 'max_points' => $topics->count() * 100,
                 'percent' => (float) $attempt->score,
                 'pre_percent' => $preTestAttempt ? (float) $preTestAttempt->score : null,
+                'pre_correct' => $preTestAttempt?->correct_count,
                 'passing_score' => $test->passing_score,
                 'is_passed' => $attempt->is_passed,
                 'duration_seconds' => $attempt->duration_seconds,
@@ -194,6 +166,8 @@ class PostTestController extends Controller
                 'max_score' => (float) $c->max_score,
             ]),
             'overallLevel' => AbilityAssessment::classify((float) $attempt->score)['level'],
+            'attitude' => $attempt->attitudeSummary(),
+            'preAttitude' => $preTestAttempt?->attitudeSummary(),
             'report' => $report->build($user),
         ]);
     }

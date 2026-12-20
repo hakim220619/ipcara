@@ -4,13 +4,13 @@ import {
     CircleHelp,
     ClipboardCheck,
     Clock,
-    Layers,
     ListChecks,
     Lock,
     PlayCircle,
 } from '@lucide/vue';
 import { computed, ref } from 'vue';
 import GlowCard from '@/components/seruni-ipc/GlowCard.vue';
+import ModuleLogo from '@/components/seruni-ipc/ModuleLogo.vue';
 import { Button } from '@/components/ui/button';
 import { index as materiIndex } from '@/routes/materi';
 import {
@@ -24,8 +24,12 @@ const props = defineProps<{
         title: string;
         description: string | null;
         duration_minutes: number | null;
+        passing_score: number;
         question_count: number;
-        topics: { title: string; total: number }[];
+        knowledge_count: number;
+        attitude_count: number;
+        topics: { code: string; title: string; total: number }[];
+        supplementary: { code: string; title: string }[];
     };
     materials: { completed: number; total: number };
     unlocked: boolean;
@@ -58,7 +62,8 @@ function start() {
 
 const rules = [
     'Kerjakan secara mandiri tanpa membuka materi atau sumber lain.',
-    'Setiap soal memiliki satu jawaban yang paling tepat.',
+    'Bagian I (pengetahuan): pilih satu jawaban yang paling tepat. Setiap jawaban benar bernilai 4 poin.',
+    'Bagian II (sikap ASPS): pilih tingkat persetujuan 1–5 yang paling sesuai dengan diri Anda.',
     'Anda dapat berpindah soal dan mengubah jawaban sebelum mengirim.',
     'Jawaban otomatis dikirim ketika waktu habis.',
     'Post-test hanya dapat dikerjakan satu kali.',
@@ -93,7 +98,8 @@ const rules = [
                 >
                     <p class="flex items-center gap-2 text-sm font-semibold">
                         <Lock class="size-4" /> Post-test terbuka setelah semua
-                        materi mencapai Mastery
+                        materi wajib (modul prioritas + materi wajib pelengkap)
+                        lulus latihan
                     </p>
                     <div class="h-2 overflow-hidden rounded-full bg-white/20">
                         <div
@@ -103,7 +109,7 @@ const rules = [
                     </div>
                     <p class="text-xs text-white/80">
                         {{ materials.completed }} dari {{ materials.total }}
-                        materi tuntas
+                        materi wajib tuntas
                     </p>
                 </div>
 
@@ -139,7 +145,7 @@ const rules = [
             </div>
         </section>
 
-        <div class="grid gap-4 sm:grid-cols-3">
+        <div class="grid gap-4 sm:grid-cols-2">
             <GlowCard>
                 <div class="flex items-center gap-3">
                     <div
@@ -149,10 +155,13 @@ const rules = [
                     </div>
                     <div>
                         <p class="text-2xl font-bold">
-                            {{ test.question_count }}
+                            {{ test.knowledge_count }}
+                            <span class="text-muted-foreground text-base"
+                                >+ {{ test.attitude_count }}</span
+                            >
                         </p>
                         <p class="text-muted-foreground text-xs">
-                            Soal pilihan ganda
+                            Soal pengetahuan + pernyataan sikap
                         </p>
                     </div>
                 </div>
@@ -172,39 +181,21 @@ const rules = [
                     </div>
                 </div>
             </GlowCard>
-            <GlowCard>
-                <div class="flex items-center gap-3">
-                    <div
-                        class="bg-accent text-primary flex size-11 items-center justify-center rounded-xl"
-                    >
-                        <Layers class="size-5" />
-                    </div>
-                    <div>
-                        <p class="text-2xl font-bold">
-                            {{ test.topics.length }}
-                        </p>
-                        <p class="text-muted-foreground text-xs">Topik PPI</p>
-                    </div>
-                </div>
-            </GlowCard>
         </div>
 
         <div class="grid gap-4 lg:grid-cols-2">
             <GlowCard
-                title="Cakupan Materi"
-                subtitle="Jumlah soal pada setiap topik"
+                title="Cakupan Soal Pengetahuan"
+                subtitle="Jumlah soal yang mengukur setiap komponen PPI"
             >
                 <ul class="flex flex-col gap-2">
                     <li
-                        v-for="(topic, i) in test.topics"
-                        :key="topic.title"
+                        v-for="topic in test.topics"
+                        :key="topic.code"
                         class="bg-secondary/50 flex items-center justify-between rounded-xl px-4 py-3"
                     >
                         <span class="flex items-center gap-3 font-medium">
-                            <span
-                                class="bg-primary text-primary-foreground flex size-7 items-center justify-center rounded-full text-xs"
-                                >{{ i + 1 }}</span
-                            >
+                            <ModuleLogo :code="topic.code" :size="30" />
                             {{ topic.title }}
                         </span>
                         <span class="text-muted-foreground text-sm"
@@ -230,8 +221,8 @@ const rules = [
                 <p
                     class="bg-accent text-accent-foreground rounded-xl p-3 text-xs"
                 >
-                    Setelah selesai, Anda akan melihat skor dan persentase per
-                    topik beserta perbandingannya dengan pre-test. Nilai latihan
+                    Setelah selesai, Anda akan melihat skor pengetahuan dan skor
+                    sikap beserta perbandingannya dengan pre-test. Nilai latihan
                     materi tidak memengaruhi nilai post-test.
                 </p>
             </GlowCard>

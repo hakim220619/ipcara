@@ -7,20 +7,30 @@ use Illuminate\Validation\Rule;
 
 class QuestionRequest extends FormRequest
 {
+    protected function prepareForValidation(): void
+    {
+        $this->mergeIfMissing(['type' => 'pilihan_ganda']);
+    }
+
     /**
      * @return array<string, mixed>
      */
     public function rules(): array
     {
         return [
-            'topic_id' => ['required', 'integer', Rule::exists('topics', 'id')],
-            'difficulty' => ['required', Rule::in(['mudah', 'sedang', 'sulit'])],
+            'type' => ['required', Rule::in(['pilihan_ganda', 'skala_sikap'])],
+            'topic_id' => ['required_unless:type,skala_sikap', 'nullable', 'integer', Rule::exists('topics', 'id')],
+            'module_ids' => ['nullable', 'array'],
+            'module_ids.*' => ['integer', Rule::exists('topics', 'id')],
+            'subscale' => ['required_if:type,skala_sikap', 'nullable', 'string', 'max:255'],
+            'is_reverse' => ['boolean'],
+            'difficulty' => ['required_unless:type,skala_sikap', 'nullable', Rule::in(['mudah', 'sedang', 'sulit'])],
             'question_text' => ['required', 'string', 'max:2000'],
             'explanation' => ['nullable', 'string', 'max:2000'],
             'source' => ['nullable', 'string', 'max:1000'],
-            'options' => ['required', 'array', 'size:4'],
-            'options.*' => ['required', 'string', 'max:500'],
-            'correct_option' => ['required', 'integer', 'between:0,3'],
+            'options' => ['exclude_if:type,skala_sikap', 'required', 'array', 'size:4'],
+            'options.*' => ['exclude_if:type,skala_sikap', 'required', 'string', 'max:500'],
+            'correct_option' => ['exclude_if:type,skala_sikap', 'required', 'integer', 'between:0,3'],
             'is_active' => ['boolean'],
             'in_pre_test' => ['boolean'],
             'in_post_test' => ['boolean'],
@@ -38,6 +48,7 @@ class QuestionRequest extends FormRequest
     {
         return [
             'topic_id' => 'topik',
+            'subscale' => 'dimensi sikap',
             'difficulty' => 'tingkat kesulitan',
             'question_text' => 'teks soal',
             'explanation' => 'pembahasan',

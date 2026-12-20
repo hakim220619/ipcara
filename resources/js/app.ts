@@ -11,7 +11,13 @@ void createInertiaApp({
     title: (title) => (title ? `${title} - ${appName}` : appName),
     layout: (name) => {
         switch (true) {
-            case name === 'Welcome':
+            // Halaman tanpa layout bawaan: beranda, serta masuk & daftar yang memakai AuthSeruniLayout sendiri.
+            case [
+                'Welcome',
+                'auth/Login',
+                'auth/Register',
+                'auth/VerifyEmail',
+            ].includes(name):
                 return null;
             case name.startsWith('auth/'):
                 return AuthLayout;

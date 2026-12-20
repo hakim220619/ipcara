@@ -9,6 +9,7 @@ use App\Models\MaterialProgress;
 use App\Models\Question;
 use App\Models\Test as TestModel;
 use App\Models\TestAttempt;
+use App\Models\Topic;
 use App\Models\User;
 use App\Services\PreTestGrader;
 use Database\Seeders\DatabaseSeeder;
@@ -31,7 +32,7 @@ class MaterialPracticeTest extends TestCase
 
         $this->seed(DatabaseSeeder::class);
         $this->mahasiswa = User::query()->where('email', 'mahasiswa@seruni-ipc.test')->firstOrFail();
-        $this->material = Material::query()->orderBy('topic_id')->orderBy('order')->firstOrFail();
+        $this->material = Topic::query()->where('code', 'M1')->firstOrFail()->materials()->where('is_published', true)->firstOrFail();
 
         $preTest = TestModel::query()->where('kind', TestModel::KIND_PRE_TEST)->firstOrFail();
         $attempt = TestAttempt::query()->create([
@@ -79,23 +80,30 @@ class MaterialPracticeTest extends TestCase
     }
 
     #[Test]
-    public function setiap_materi_memiliki_3_indikator_dengan_soal_utama_penguatan_dan_remedial(): void
+    public function setiap_modul_memiliki_soal_latihan_pengertian_dan_kasus(): void
     {
-        $this->assertSame(0, Material::query()->whereDoesntHave('indicators')->count());
+        $materials = Material::query()->where('is_published', true)->with('indicators.questions')->get();
 
-        foreach (Material::query()->with('indicators.questions')->get() as $material) {
-            $this->assertCount(3, $material->indicators);
+        $this->assertCount(13, $materials);
+        $this->assertSame(26, $materials->sum(fn (Material $m) => $m->practiceQuestions()->count()));
+
+        foreach ($materials as $material) {
+            $this->assertCount(2, $material->indicators);
+            $this->assertStringStartsWith('Soal pengertian', $material->indicators[0]->description);
+            $this->assertStringStartsWith('Soal kasus', $material->indicators[1]->description);
+            $this->assertNotEmpty($material->references);
 
             foreach ($material->indicators as $indicator) {
-                $this->assertEqualsCanonicalizing(['utama', 'penguatan', 'remedial'], $indicator->questions->pluck('practice_role')->all());
-                // Varian soal tidak sama persis.
-                $this->assertCount(3, $indicator->questions->pluck('question_text')->unique());
+                $question = $indicator->questions->sole();
+                $this->assertSame('utama', $question->practice_role);
+                $this->assertNotNull($question->explanation);
+                $this->assertNotNull($question->source);
             }
         }
     }
 
     #[Test]
-    public function menyelesaikan_materi_langsung_menampilkan_3_soal_latihan_dengan_umpan_balik(): void
+    public function menyelesaikan_materi_langsung_menampilkan_2_soal_latihan_dengan_umpan_balik(): void
     {
         $this->actingAs($this->mahasiswa)
             ->post(route('materi.complete', $this->material))
@@ -103,12 +111,12 @@ class MaterialPracticeTest extends TestCase
 
         $attempt = $this->currentAttempt();
         $this->assertSame('utama', $attempt->round);
-        $this->assertCount(3, $attempt->question_ids);
+        $this->assertCount(2, $attempt->question_ids);
 
         $this->get(route('materi.latihan.take', $this->material))
             ->assertInertia(fn (Assert $page) => $page
                 ->component('materi/latihan/Take')
-                ->has('questions', 3)
+                ->has('questions', 2)
                 ->where('questions.0.feedback', null)
                 ->missing('questions.0.options.0.is_correct'));
 
@@ -120,7 +128,8 @@ class MaterialPracticeTest extends TestCase
             ->assertInertia(fn (Assert $page) => $page
                 ->where('questions.0.feedback.is_correct', false)
                 ->where('questions.0.feedback.chosen_option_id', $wrong->id)
-                ->whereNot('questions.0.feedback.explanation', null));
+                ->whereNot('questions.0.feedback.explanation', null)
+                ->whereNot('questions.0.feedback.source', null));
 
         // Data yang disimpan: mahasiswa, materi, soal, jawaban, benar/salah, waktu.
         $this->assertDatabaseHas('material_practice_answers', [
@@ -138,10 +147,10 @@ class MaterialPracticeTest extends TestCase
     }
 
     #[Test]
-    public function tiga_benar_mencapai_mastery_dan_lanjut_ke_materi_berikutnya(): void
+    public function dua_benar_mencapai_mastery_dan_lanjut_ke_materi_wajib_berikutnya(): void
     {
         $this->actingAs($this->mahasiswa)->post(route('materi.complete', $this->material));
-        $attempt = $this->answerRound(3);
+        $attempt = $this->answerRound(2);
 
         $this->assertSame('mastery', $attempt->outcome);
         $this->assertEquals(100.0, (float) $attempt->score);
@@ -152,7 +161,8 @@ class MaterialPracticeTest extends TestCase
         $this->assertSame(1, $progress->practice_attempts);
         $this->assertNotNull($progress->mastered_at);
 
-        $next = Material::query()->where('topic_id', $this->material->topic_id)->where('order', 2)->firstOrFail();
+        // Materi wajib berikutnya sesuai urutan prioritas (pre-test kosong → M1, M2, ...).
+        $next = Topic::query()->where('code', 'M2')->firstOrFail()->materials()->where('is_published', true)->firstOrFail();
         $this->get(route('materi.latihan.result', [$this->material, $attempt]))
             ->assertInertia(fn (Assert $page) => $page
                 ->component('materi/latihan/Result')
@@ -166,65 +176,35 @@ class MaterialPracticeTest extends TestCase
     }
 
     #[Test]
-    public function dua_benar_memberi_materi_penguatan_dan_2_soal_penguatan_yang_berbeda(): void
-    {
-        $this->actingAs($this->mahasiswa)->post(route('materi.complete', $this->material));
-        $utama = $this->answerRound(2);
-
-        $this->assertSame('penguatan', $utama->outcome);
-        $missedQuestion = Question::query()->findOrFail($utama->question_ids[2]);
-
-        $this->get(route('materi.latihan.result', [$this->material, $utama]))
-            ->assertInertia(fn (Assert $page) => $page
-                ->where('result.outcome', 'penguatan')
-                ->has('focus', 1)
-                ->where('focus.0.description', $missedQuestion->indicator->description)
-                ->whereNot('focus.0.reinforcement', null));
-
-        $penguatan = $this->startNext();
-        $this->assertSame('penguatan', $penguatan->round);
-        $this->assertCount(2, $penguatan->question_ids);
-        $this->assertEmpty(array_intersect($penguatan->question_ids, $utama->question_ids));
-
-        // Soal penguatan pertama menguji indikator yang belum dikuasai.
-        $first = Question::query()->findOrFail($penguatan->question_ids[0]);
-        $this->assertSame($missedQuestion->indicator_id, $first->indicator_id);
-        $this->assertSame('penguatan', $first->practice_role);
-
-        $this->assertSame('mastery', $this->answerRound(2)->outcome);
-        $this->assertSame(2, $penguatan->refresh()->attempt_number);
-    }
-
-    #[Test]
-    public function nol_atau_satu_benar_mengarahkan_ke_bagian_materi_dan_3_soal_remedial(): void
+    public function skor_di_bawah_80_masuk_remedial_loop_dengan_soal_yang_sama(): void
     {
         $this->actingAs($this->mahasiswa)->post(route('materi.complete', $this->material));
         $utama = $this->answerRound(1);
 
+        // 1 dari 2 benar = 50 (< 80): kembali ke materi, lalu ulangi latihan.
         $this->assertSame('remedial', $utama->outcome);
+        $this->assertEquals(50.0, (float) $utama->score);
         $this->assertSame('remedial', MaterialProgress::query()->where('material_id', $this->material->id)->value('mastery_status'));
 
         $this->get(route('materi.latihan.result', [$this->material, $utama]))
             ->assertInertia(fn (Assert $page) => $page
                 ->where('result.outcome', 'remedial')
-                ->has('focus', 2)
+                ->where('result.next_count', 2)
+                ->has('focus', 1)
                 ->whereNot('focus.0.anchor', null));
+
+        $this->get(route('materi.show', $this->material))
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('practice.next_round', 'remedial')
+                ->where('practice.next_count', 2)
+                ->etc());
 
         $remedial = $this->startNext();
         $this->assertSame('remedial', $remedial->round);
-        $this->assertCount(3, $remedial->question_ids);
-        $this->assertEmpty(array_intersect($remedial->question_ids, $utama->question_ids));
-        $this->assertSame(
-            Question::query()->whereIn('id', $utama->question_ids)->pluck('indicator_id')->sort()->values()->all(),
-            Question::query()->whereIn('id', $remedial->question_ids)->pluck('indicator_id')->sort()->values()->all(),
-        );
+        $this->assertSame($utama->question_ids, $remedial->question_ids);
 
-        // Remedial 2/3 → penguatan; remedial ≤1/3 → baca ulang lalu latihan utama.
-        $this->assertSame('penguatan', $this->answerRound(2)->outcome);
-        $this->assertSame('remedial', $this->startNext()->round === 'penguatan' ? $this->answerRound(0)->outcome : null);
-        $this->startNext();
-        $this->assertSame('ulang_materi', $this->answerRound(0)->outcome);
-        $this->assertSame('utama', $this->startNext()->round);
+        $this->assertSame('mastery', $this->answerRound(2)->outcome);
+        $this->assertSame('mastery', MaterialProgress::query()->where('material_id', $this->material->id)->value('mastery_status'));
     }
 
     #[Test]
@@ -232,7 +212,7 @@ class MaterialPracticeTest extends TestCase
     {
         $this->actingAs($this->mahasiswa);
 
-        Material::query()->pluck('id')->each(fn ($id) => MaterialProgress::query()->updateOrCreate(
+        $this->mahasiswa->requiredMaterialIds()->each(fn ($id) => MaterialProgress::query()->updateOrCreate(
             ['user_id' => $this->mahasiswa->id, 'material_id' => $id],
             ['status' => 'selesai', 'progress_percent' => 100, 'completed_at' => now()],
         ));
@@ -248,20 +228,20 @@ class MaterialPracticeTest extends TestCase
         $this->assertEquals(0.0, (float) $postAttempt->score);
 
         $this->post(route('materi.latihan.start', $this->material));
-        $this->answerRound(3);
+        $this->answerRound(2);
         $this->assertEquals(0.0, (float) $postAttempt->refresh()->score);
 
         $this->get(route('post-test.result'))
             ->assertInertia(fn (Assert $page) => $page
                 ->component('post-test/Result')
-                ->has('topics', 11)
+                ->has('topics', 9)
                 ->has('criteria')
                 ->where('result.pre_percent', 0)
                 ->where('report.postTest.score', 0)
-                ->where('report.practice.mastered', 15)
+                ->where('report.practice.mastered', 13)
                 ->where('report.practice.attempts', 1)
-                ->has('report.practice.materials', 15)
-                ->has('report.topics', 11)
+                ->has('report.practice.materials', 13)
+                ->has('report.topics', 9)
                 ->where('report.conclusion.verdict', 'Perlu Peningkatan')
                 ->where('report.conclusion.tone', 'low')
                 ->where('report.conclusion.recommendation', fn ($text) => str_contains($text, 'Pelajari kembali topik'))
@@ -272,11 +252,11 @@ class MaterialPracticeTest extends TestCase
     public function hasil_latihan_mahasiswa_lain_tidak_dapat_dibuka(): void
     {
         $this->actingAs($this->mahasiswa)->post(route('materi.complete', $this->material));
-        $attempt = $this->answerRound(3);
+        $attempt = $this->answerRound(2);
 
         $admin = User::query()->where('role', 'admin')->firstOrFail();
         $this->actingAs($admin)->get(route('materi.latihan.result', [$this->material, $attempt]))->assertNotFound();
-        $this->assertSame(3, MaterialPracticeAnswer::query()->count());
+        $this->assertSame(2, MaterialPracticeAnswer::query()->count());
     }
 
     #[Test]
@@ -287,7 +267,7 @@ class MaterialPracticeTest extends TestCase
 
         $this->actingAs($admin)
             ->get(route('admin.questions.index', ['tes' => 'latihan']))
-            ->assertInertia(fn (Assert $page) => $page->where('latihanCount', 135));
+            ->assertInertia(fn (Assert $page) => $page->where('latihanCount', 26));
 
         $this->post(route('admin.questions.store'), [
             'topic_id' => $this->material->topic_id,

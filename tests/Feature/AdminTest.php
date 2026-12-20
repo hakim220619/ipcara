@@ -33,13 +33,15 @@ class AdminTest extends TestCase
         $this->seed(DatabaseSeeder::class);
         $this->admin = User::query()->where('email', 'admin@seruni-ipc.test')->firstOrFail();
         $this->mahasiswa = User::query()->where('email', 'mahasiswa@seruni-ipc.test')->firstOrFail();
+        $this->mahasiswa->update(['pernah_pembelajaran_ppi' => true, 'pernah_praktik_rs' => false]);
     }
 
     #[Test]
     public function hanya_ada_role_mahasiswa_dan_admin(): void
     {
         $this->assertEqualsCanonicalizing(['admin', 'mahasiswa'], User::query()->distinct()->pluck('role')->all());
-        $this->assertSame(3, ScoreCriterion::query()->count());
+        // Kriteria alur 13 komponen: prioritas belajar (ada jawaban salah) dan sudah dikuasai.
+        $this->assertSame(['rendah', 'tinggi'], ScoreCriterion::ordered()->pluck('level')->all());
     }
 
     #[Test]
@@ -62,10 +64,11 @@ class AdminTest extends TestCase
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->component('admin/Dashboard')
-                ->where('stats.questions', 245)
+                // 59 butir instrumen (25 pengetahuan + 34 sikap) + 26 soal latihan.
+                ->where('stats.questions', 85)
                 ->where('stats.completed', 8)
-                ->has('distribution', 3)
-                ->has('topicAverages', 11)
+                ->has('distribution', 2)
+                ->has('topicAverages', 9)
                 ->where('preTestDone', true));
     }
 
@@ -73,15 +76,17 @@ class AdminTest extends TestCase
     public function admin_dapat_menambah_mengubah_dan_menghapus_soal(): void
     {
         $this->actingAs($this->admin);
-        $topic = Topic::query()->where('title', 'Etika Batuk')->firstOrFail();
+        $topic = Topic::query()->where('code', 'M10')->firstOrFail();
+        $transmisi = Topic::query()->where('code', 'M13')->firstOrFail();
         $preTest = TestModel::query()->where('kind', TestModel::KIND_PRE_TEST)->firstOrFail();
 
         $this->get(route('admin.questions.index', ['topic' => $topic->id]))
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->component('admin/soal/Index')
-                ->where('questions.total', 37)
-                ->has('questions.data', 15));
+                // M10 tidak diukur langsung di pre-test: hanya 2 soal latihan.
+                ->where('questions.total', 2)
+                ->has('questions.data', 2));
 
         $payload = [
             'topic_id' => $topic->id,
@@ -92,19 +97,23 @@ class AdminTest extends TestCase
             'correct_option' => 1,
             'is_active' => true,
             'in_pre_test' => true,
+            'module_ids' => [$transmisi->id],
         ];
 
         $this->post(route('admin.questions.store'), $payload)->assertRedirect(route('admin.questions.index'));
 
         $question = Question::query()->where('question_text', $payload['question_text'])->firstOrFail();
         $this->assertSame('B', $question->correctOption->label);
-        $this->assertSame(56, $preTest->questions()->count());
+        $this->assertSame(60, $preTest->questions()->count());
+        $this->assertEqualsCanonicalizing(['M10', 'M13'], $question->topics()->pluck('code')->all());
 
         $this->get(route('admin.questions.edit', $question))
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->where('question.correct_option', 1)
                 ->where('question.in_pre_test', true)
+                ->where('question.type', 'pilihan_ganda')
+                ->where('question.module_ids', [$transmisi->id])
                 ->has('question.options', 4));
 
         $optionIds = $question->options()->pluck('id')->all();
@@ -120,10 +129,29 @@ class AdminTest extends TestCase
         $this->assertSame('Tujuan utama memakai masker saat batuk adalah ...', $question->question_text);
         $this->assertSame('D', $question->correctOption->label);
         $this->assertSame($optionIds, $question->options()->pluck('id')->all());
-        $this->assertSame(55, $preTest->questions()->count());
+        $this->assertSame(59, $preTest->questions()->count());
 
         $this->delete(route('admin.questions.destroy', $question))->assertRedirect();
         $this->assertModelMissing($question);
+
+        // Butir sikap ASPS: skala 1–5 tanpa topik dan tanpa kunci jawaban.
+        $this->post(route('admin.questions.store'), [
+            'type' => 'skala_sikap',
+            'question_text' => 'Saya selalu membawa handrub saku saat praktik klinik.',
+            'subscale' => 'Kondisi Pendukung Tindakan',
+            'is_reverse' => false,
+            'is_active' => true,
+            'in_pre_test' => true,
+            'in_post_test' => true,
+        ])->assertSessionHasNoErrors();
+
+        $item = Question::query()->where('type', 'skala_sikap')->latest('id')->firstOrFail();
+        $this->assertNull($item->topic_id);
+        $this->assertSame(['1', '2', '3', '4', '5'], $item->options()->pluck('label')->all());
+        $this->assertSame(0, $item->options()->where('is_correct', true)->count());
+
+        $this->post(route('admin.questions.store'), ['type' => 'skala_sikap', 'question_text' => 'Tanpa dimensi'])
+            ->assertSessionHasErrors('subscale');
     }
 
     #[Test]
@@ -144,35 +172,38 @@ class AdminTest extends TestCase
     public function kriteria_penilaian_mempengaruhi_klasifikasi(): void
     {
         $this->actingAs($this->admin);
-        $sedang = ScoreCriterion::query()->where('level', 'sedang')->firstOrFail();
-        $tinggi = ScoreCriterion::query()->where('level', 'tinggi')->firstOrFail();
+        $rendah = ScoreCriterion::query()->where('level', 'rendah')->firstOrFail();
 
-        // Rentang bertumpuk dengan kategori tinggi (100%) ditolak.
-        $this->put(route('admin.criteria.update', $sedang), [
-            'level' => 'sedang', 'label' => 'Cukup', 'min_score' => 60, 'max_score' => 100,
+        // Bawaan: ada jawaban salah (< 100%) = prioritas belajar.
+        $this->assertSame('rendah', AbilityAssessment::classify(80)['level']);
+        $this->assertTrue(AbilityAssessment::classify(80)['recommended']);
+        $this->assertSame('tinggi', AbilityAssessment::classify(100)['level']);
+
+        // Rentang bertumpuk dengan kategori lain ditolak.
+        $this->post(route('admin.criteria.store'), [
+            'level' => 'sedang', 'label' => 'Cukup', 'min_score' => 60, 'max_score' => 99.99,
             'recommended_material_level' => 'menengah', 'is_recommended' => true,
         ])->assertSessionHasErrors('min_score');
 
-        $this->put(route('admin.criteria.update', $sedang), [
-            'level' => 'sedang', 'label' => 'Cukup', 'min_score' => 60, 'max_score' => 89.99,
-            'recommended_material_level' => 'menengah', 'is_recommended' => true,
+        $this->put(route('admin.criteria.update', $rendah), [
+            'level' => 'rendah', 'label' => 'Prioritas belajar', 'min_score' => 0, 'max_score' => 59.99,
+            'recommended_material_level' => 'dasar', 'is_recommended' => true,
         ])->assertSessionHasNoErrors();
 
-        $this->put(route('admin.criteria.update', $tinggi), [
-            'level' => 'tinggi', 'label' => 'Tinggi', 'min_score' => 90, 'max_score' => 100,
-            'recommended_material_level' => 'lanjut', 'is_recommended' => false,
+        $this->post(route('admin.criteria.store'), [
+            'level' => 'sedang', 'label' => 'Cukup', 'min_score' => 60, 'max_score' => 99.99,
+            'recommended_material_level' => 'menengah', 'is_recommended' => true,
         ])->assertSessionHasNoErrors();
 
         $this->assertSame('sedang', AbilityAssessment::classify(85)['level']);
         $this->assertTrue(AbilityAssessment::classify(85)['recommended']);
-        $this->assertSame('tinggi', AbilityAssessment::classify(95)['level']);
 
         $this->post(route('admin.criteria.store'), [
             'level' => 'rendah', 'label' => 'Duplikat', 'min_score' => 0, 'max_score' => 10,
             'recommended_material_level' => 'dasar',
         ])->assertSessionHasErrors('level');
 
-        $this->delete(route('admin.criteria.destroy', $sedang))->assertRedirect();
+        $this->delete(route('admin.criteria.destroy', ScoreCriterion::query()->where('level', 'sedang')->firstOrFail()))->assertRedirect();
         $this->assertSame(2, ScoreCriterion::query()->count());
 
         $this->put(route('admin.settings.update'), ['duration_minutes' => 45, 'passing_score' => 75])
@@ -184,7 +215,7 @@ class AdminTest extends TestCase
     public function admin_dapat_mengelola_nilai_mahasiswa(): void
     {
         $this->actingAs($this->admin);
-        // Topik pre-test: 11 kewaspadaan standar.
+        // Modul yang memiliki soal pre-test sebagai topik utama: M1, M2, M3, M4, M6, M8, M9, M11, M13.
         $topics = Topic::query()->whereHas('questions.tests', fn ($q) => $q->where('kind', TestModel::KIND_PRE_TEST))->orderBy('order')->pluck('id');
 
         $this->get(route('admin.scores.index'))
@@ -192,13 +223,13 @@ class AdminTest extends TestCase
             ->assertInertia(fn (Assert $page) => $page
                 ->component('admin/nilai/Index')
                 ->where('attempts.total', 8)
-                ->has('attempts.data.0.topic_scores', 11)
-                ->where('attempts.data.0.max_points', 1100)
+                ->has('attempts.data.0.topic_scores', 9)
+                ->where('attempts.data.0.max_points', 900)
                 ->has('students', 1)
-                ->has('topics', 11));
+                ->has('topics', 9));
 
-        // Hand Hygiene 90, APD 60, ..., Pengelolaan Limbah 70, Etika Batuk 100.
-        $scores = array_combine($topics->all(), [90, 60, 80, 80, 70, 80, 80, 80, 100, 80, 80]);
+        // M1 90, M2 60, ..., M6 70, M13 100.
+        $scores = array_combine($topics->all(), [90, 60, 80, 80, 70, 80, 80, 80, 100]);
 
         $this->post(route('admin.scores.store'), [
             'user_id' => $this->mahasiswa->id,
@@ -208,14 +239,14 @@ class AdminTest extends TestCase
 
         $attempt = TestAttempt::query()->where('user_id', $this->mahasiswa->id)->firstOrFail();
         $summary = $attempt->load('abilityAssessments.topic')->scoreSummary();
-        $this->assertEquals(880, $summary['total_points']);
-        $this->assertSame(1100, $summary['max_points']);
+        $this->assertEquals(720, $summary['total_points']);
+        $this->assertSame(900, $summary['max_points']);
         $this->assertEquals(80.0, (float) $attempt->score);
         $this->assertTrue($attempt->is_passed);
-        $this->assertSame(45, $attempt->correct_count);
-        $this->assertSame(55, $attempt->total_questions);
-        // Di bawah 100% perlu penguatan: Hand Hygiene, APD, dan Pengelolaan Limbah (yang sudah memiliki materi).
-        $this->assertSame(3, $this->mahasiswa->recommendations()->count());
+        $this->assertSame(22, $attempt->correct_count);
+        $this->assertSame(25, $attempt->total_questions);
+        // Di bawah 100% = prioritas belajar (8 modul, selain M13), ditambah 4 materi wajib pelengkap.
+        $this->assertSame(12, $this->mahasiswa->recommendations()->count());
         $this->assertFalse($this->mahasiswa->fresh()->needsPreTest());
 
         $this->post(route('admin.scores.store'), [
@@ -235,16 +266,16 @@ class AdminTest extends TestCase
         ])->assertSessionHasErrors('topic_scores');
 
         $this->put(route('admin.scores.update', $attempt), [
-            'topic_scores' => array_combine($topics->all(), [50, 40, 60, 30, 70, 50, 50, 50, 50, 50, 50]),
+            'topic_scores' => array_combine($topics->all(), [50, 40, 60, 30, 70, 50, 50, 50, 50]),
             'finished_at' => '2026-09-21 11:00',
         ])->assertSessionHasNoErrors();
 
         $attempt->refresh();
         $this->assertEquals(50.0, (float) $attempt->score);
         $this->assertFalse($attempt->is_passed);
-        $this->assertSame(11, $attempt->abilityAssessments()->count());
-        // Rekomendasi hanya untuk topik yang sudah memiliki materi: Hand Hygiene, APD, Limbah, Etika Batuk.
-        $this->assertSame(4, $this->mahasiswa->recommendations()->count());
+        $this->assertSame(9, $attempt->abilityAssessments()->count());
+        // 9 modul prioritas + 4 materi wajib pelengkap.
+        $this->assertSame(13, $this->mahasiswa->recommendations()->count());
 
         $demo = TestAttempt::query()->where('user_id', '!=', $this->mahasiswa->id)->firstOrFail();
         $this->assertGreaterThan(0, $demo->abilityAssessments()->count());
@@ -265,11 +296,11 @@ class AdminTest extends TestCase
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->component('admin/topik/Index')
-                ->has('topics', 12)
-                ->where('topics.0.title', 'Pengertian PPI')
-                ->where('topics.0.materials_count', 3)
-                ->where('topics.0.questions_count', 27)
-                ->where('nextOrder', 13));
+                ->has('topics', 13)
+                ->where('topics.0.title', 'Konsep PPI dan HAIs')
+                ->where('topics.0.materials_count', 1)
+                ->where('topics.0.questions_count', 7)
+                ->where('nextOrder', 14));
 
         $this->post(route('admin.topics.store'), [
             'code' => 'PPI-13',
@@ -298,11 +329,12 @@ class AdminTest extends TestCase
         $this->assertSame('sterilisasi-dan-disinfeksi', $topic->slug);
         $this->assertTrue($topic->is_published);
 
-        $etika = Topic::query()->where('title', 'Etika Batuk')->firstOrFail();
-        $this->delete(route('admin.topics.destroy', $etika))->assertRedirect();
-        $this->assertModelMissing($etika);
-        $this->assertSame(0, Question::query()->where('topic_id', $etika->id)->count());
-        $this->assertSame(50, TestModel::query()->where('kind', TestModel::KIND_PRE_TEST)->firstOrFail()->questions()->count());
+        // Menghapus modul ikut menghapus soalnya (M2: 6 soal pre-test + 2 soal latihan).
+        $handHygiene = Topic::query()->where('code', 'M2')->firstOrFail();
+        $this->delete(route('admin.topics.destroy', $handHygiene))->assertRedirect();
+        $this->assertModelMissing($handHygiene);
+        $this->assertSame(0, Question::query()->where('topic_id', $handHygiene->id)->count());
+        $this->assertSame(53, TestModel::query()->where('kind', TestModel::KIND_PRE_TEST)->firstOrFail()->questions()->count());
 
         $this->actingAs($this->mahasiswa)->get(route('admin.topics.index'))->assertForbidden();
     }
@@ -388,7 +420,7 @@ class AdminTest extends TestCase
             ->assertInertia(fn (Assert $page) => $page
                 ->component('admin/tampilan/Index')
                 ->where('colors.0.key', 'sidebar_background')
-                ->where('colors.0.value', '#90caf9')
+                ->where('colors.0.value', '#0b2a5b')
                 ->where('themeCss', ''));
 
         $this->put(route('admin.appearance.update'), [
@@ -396,7 +428,7 @@ class AdminTest extends TestCase
         ])->assertSessionHasErrors('colors.primary');
 
         $this->put(route('admin.appearance.update'), [
-            'colors' => ['sidebar_background' => '#1E88E5', 'primary' => '#74c0ec'],
+            'colors' => ['sidebar_background' => '#1E88E5', 'primary' => '#1e88e5'],
         ])->assertSessionHasNoErrors();
 
         $this->assertSame('#1e88e5', Setting::query()->where('key', 'theme.sidebar_background')->value('value'));
@@ -413,7 +445,7 @@ class AdminTest extends TestCase
             ->assertSee('--sidebar-background:#1e88e5', false);
 
         $this->actingAs($this->admin)->put(route('admin.appearance.update'), [
-            'colors' => ['sidebar_background' => '#90caf9'],
+            'colors' => ['sidebar_background' => '#0b2a5b'],
         ])->assertSessionHasNoErrors();
         $this->assertSame('', Theme::css());
 

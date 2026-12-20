@@ -21,44 +21,48 @@ class ProfilMahasiswaTest extends TestCase
     }
 
     #[Test]
-    public function registrasi_menyimpan_nama_nim_semester_username_email(): void
+    public function registrasi_menyimpan_nama_usia_jenis_kelamin_nim_semester_email(): void
     {
         $this->post(route('register.store'), [
             'name' => 'Rina Kartika',
-            'username' => 'rina_k',
-            'email' => 'Rina@Kampus.ac.id',
+            'usia' => 19,
+            'jenis_kelamin' => 'P',
             'nim' => '2025010',
             'semester' => 1,
+            'email' => 'Rina.Kartika@Gmail.com',
             'password' => 'password',
-            'password_confirmation' => 'password',
         ])->assertSessionHasNoErrors();
 
-        $user = User::query()->where('username', 'rina_k')->firstOrFail();
-        $this->assertSame('rina@kampus.ac.id', $user->email);
-        $this->assertSame('2025010', $user->nim);
+        $user = User::query()->where('nim', '2025010')->firstOrFail();
+        $this->assertSame('Rina Kartika', $user->name);
+        $this->assertSame('rina.kartika@gmail.com', $user->email);
+        $this->assertSame(19, $user->usia);
+        $this->assertSame('P', $user->jenis_kelamin);
         $this->assertSame(1, $user->semester);
+        // NIM sekaligus menjadi nama pengguna.
+        $this->assertSame('2025010', $user->username);
         $this->assertTrue($user->isMahasiswa());
+        $this->assertTrue($user->needsInitialSurvey());
     }
 
     #[Test]
-    public function registrasi_wajib_nim_semester_dan_username_unik(): void
+    public function registrasi_wajib_lengkap_dan_semester_1_sampai_8(): void
     {
         $this->post(route('register.store'), [
             'name' => 'Duplikat',
-            'username' => 'mahasiswa',
-            'email' => 'dup@kampus.ac.id',
+            'usia' => 10,
+            'jenis_kelamin' => 'X',
+            'email' => 'dup@kampus.ac.id', // bukan Gmail
             'nim' => '2024001',
-            'semester' => 20,
+            'semester' => 9,
             'password' => 'password',
-            'password_confirmation' => 'password',
-        ])->assertSessionHasErrors(['username', 'nim', 'semester']);
+        ])->assertSessionHasErrors(['usia', 'jenis_kelamin', 'nim', 'semester', 'email']);
 
         $this->post(route('register.store'), [
             'name' => 'Kosong',
             'email' => 'kosong@kampus.ac.id',
             'password' => 'password',
-            'password_confirmation' => 'password',
-        ])->assertSessionHasErrors(['username', 'nim', 'semester']);
+        ])->assertSessionHasErrors(['usia', 'jenis_kelamin', 'nim', 'semester']);
     }
 
     #[Test]
@@ -71,6 +75,12 @@ class ProfilMahasiswaTest extends TestCase
         auth()->logout();
 
         $this->post(route('login.store'), ['email' => 'MAHASISWA@seruni-ipc.test', 'password' => 'password'])
+            ->assertSessionHasNoErrors();
+        $this->assertAuthenticated();
+
+        auth()->logout();
+
+        $this->post(route('login.store'), ['email' => '2024001', 'password' => 'password'])
             ->assertSessionHasNoErrors();
         $this->assertAuthenticated();
 

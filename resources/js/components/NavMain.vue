@@ -33,7 +33,7 @@ const fallbackColor = 'var(--color-primary)';
                     as-child
                     :is-active="isCurrentUrl(item.href)"
                     :tooltip="item.title"
-                    class="from-primary h-11 bg-gradient-to-r to-[hsl(212_90%_45%)] font-semibold text-white shadow-[0_6px_18px_-6px_var(--color-glow)] transition hover:text-white hover:brightness-110 active:text-white data-[active=true]:text-white group-data-[collapsible=icon]:p-1!"
+                    class="from-primary h-11 bg-gradient-to-r to-[hsl(212_90%_45%)] font-semibold text-white shadow-[0_6px_18px_-6px_var(--color-glow)] transition group-data-[collapsible=icon]:p-1! hover:text-white hover:brightness-110 active:text-white data-[active=true]:text-white"
                 >
                     <Link :href="item.href">
                         <span

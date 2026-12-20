@@ -45,6 +45,7 @@ class TesController extends Controller
             ->get()
             ->filter(fn (Topic $t) => $t->materials->isNotEmpty())
             ->map(fn (Topic $topic) => [
+                'code' => $topic->code,
                 'title' => $topic->title,
                 'materials' => $topic->materials->map(function (Material $m) use ($progress, $attempts) {
                     $mine = $attempts->get($m->id, collect());

@@ -8,8 +8,8 @@ use App\Models\TestAttempt;
 use App\Models\Topic;
 use App\Models\User;
 use Database\Seeders\DatabaseSeeder;
-use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Collection;
 use Inertia\Testing\AssertableInertia as Assert;
 use PHPUnit\Framework\Attributes\Test;
 use Tests\TestCase;
@@ -26,26 +26,34 @@ class PreTestTest extends TestCase
 
         $this->seed(DatabaseSeeder::class);
         $this->mahasiswa = User::query()->where('email', 'mahasiswa@seruni-ipc.test')->firstOrFail();
+        $this->mahasiswa->update(['pernah_pembelajaran_ppi' => true, 'pernah_praktik_rs' => false]);
     }
 
     #[Test]
-    public function pre_test_berisi_55_soal_dari_11_kewaspadaan_standar(): void
+    public function instrumen_berisi_25_soal_pengetahuan_dan_34_butir_sikap_asps(): void
     {
-        $preTest = TestModel::query()->where('kind', TestModel::KIND_PRE_TEST)->firstOrFail();
+        $questions = $this->preTest()->questions()->with('topics:id,code')->get();
+        [$attitude, $knowledge] = $questions->partition(fn (Question $q) => $q->isAttitude());
 
-        $this->assertSame(55, $preTest->questions()->count());
-        $this->assertSame([
-            'Hand Hygiene', 'Penggunaan APD', 'Pengelolaan Peralatan Perawatan Pasien', 'Pengendalian Lingkungan',
-            'Pengelolaan Limbah', 'Pengelolaan Linen', 'Perlindungan Kesehatan Petugas', 'Penempatan Pasien',
-            'Etika Batuk', 'Praktik Penyuntikan yang Aman', 'Pungsi Lumbal yang Aman',
-        ], $this->preTestTopics()->pluck('title')->all());
+        $this->assertSame(25, $knowledge->count());
+        $this->assertSame(34, $attitude->count());
+        $this->assertSame(8, $attitude->where('is_reverse', true)->count());
+        $this->assertSame('ABBBBDBBBBBCCBBBAABBBBCBB', $knowledge->map(fn (Question $q) => $q->options()->where('is_correct', true)->value('label'))->implode(''));
 
-        // Tiap kewaspadaan standar: 2 soal pengetahuan + 3 soal keterampilan.
-        foreach ($preTest->questions()->get()->groupBy('topic_id') as $questions) {
-            $this->assertSame(['keterampilan' => 3, 'pengetahuan' => 2], $questions->countBy('dimension')->sortKeys()->all());
-        }
+        // Soal No. 16 dipetakan ke dua modul (M9 Penempatan Pasien & M13 Kewaspadaan Transmisi).
+        $this->assertEqualsCanonicalizing(['M9', 'M13'], $knowledge->values()[15]->topics->pluck('code')->all());
 
-        $this->assertSame(0, Question::query()->whereDoesntHave('options', fn ($q) => $q->where('is_correct', true))->count());
+        // 4 komponen tanpa soal langsung = materi wajib pelengkap.
+        $tagged = $knowledge->flatMap(fn (Question $q) => $q->topics->pluck('code'))->unique();
+        $supplementary = Topic::query()->where('is_supplementary', true)->orderBy('order')->pluck('code');
+        $this->assertSame(['M5', 'M7', 'M10', 'M12'], $supplementary->all());
+        $this->assertEmpty($supplementary->intersect($tagged));
+        $this->assertSame(13, Topic::query()->where('is_published', true)->count());
+
+        // Post-test memakai butir yang sama dengan urutan yang sama.
+        $postTest = TestModel::query()->where('kind', TestModel::KIND_POST_TEST)->firstOrFail();
+        $this->assertSame($questions->pluck('id')->all(), $postTest->questions()->pluck('questions.id')->all());
+        $this->assertSame(80, $this->preTest()->passing_score);
     }
 
     #[Test]
@@ -60,8 +68,12 @@ class PreTestTest extends TestCase
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->component('pre-test/Index')
-                ->where('test.question_count', 55)
-                ->has('test.topics', 11)
+                ->where('test.question_count', 59)
+                ->where('test.knowledge_count', 25)
+                ->where('test.attitude_count', 34)
+                ->has('test.topics', 9)
+                ->where('test.topics.0.code', 'M1')
+                ->has('test.supplementary', 4)
                 ->where('inProgress', false)
                 ->where('preTestDone', false));
     }
@@ -77,85 +89,120 @@ class PreTestTest extends TestCase
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->component('pre-test/Take')
-                ->has('questions', 55)
+                ->has('questions', 59)
+                ->where('questions.0.type', 'pengetahuan')
                 ->has('questions.0.options', 4)
                 ->missing('questions.0.options.0.is_correct')
+                ->where('questions.25.type', 'sikap')
+                ->where('questions.25.topic', 'Persepsi tentang Risiko')
+                ->has('questions.25.options', 5)
+                ->where('questions.25.options.0.label', '1')
+                ->where('questions.25.options.4.text', 'Sangat Setuju')
                 ->whereNot('deadline', null)
                 ->etc());
 
-        // Soal tidak diacak: urut per topik sesuai nomor soal pre-test.
+        // Soal tidak diacak: Bagian I (pengetahuan No. 1–25), lalu Bagian II (sikap No. 1–34).
         $order = collect($this->get(route('pre-test.take'))->inertiaProps('questions'));
-        $preTest = TestModel::query()->where('kind', TestModel::KIND_PRE_TEST)->firstOrFail();
-        $this->assertSame($preTest->questions()->pluck('questions.id')->all(), $order->pluck('id')->all());
-        $this->assertSame('Hand Hygiene', $order->first()['topic']);
-        $this->assertSame('Pungsi Lumbal yang Aman', $order->last()['topic']);
+        $this->assertSame($this->preTest()->questions()->pluck('questions.id')->all(), $order->pluck('id')->all());
     }
 
     #[Test]
-    public function mengirim_jawaban_menghitung_skor_persentase_dan_rekomendasi(): void
+    public function jawaban_salah_menjadikan_modul_prioritas_dan_materi_pelengkap_tetap_wajib(): void
     {
         $this->actingAs($this->mahasiswa)->post(route('pre-test.start'));
 
-        $topics = $this->preTestTopics();
-        $strongTopicIds = $topics->take(2)->pluck('id');
-
-        $answers = Question::query()->with('options')->get()->mapWithKeys(fn (Question $q) => [
-            $q->id => $q->options->firstWhere('is_correct', $strongTopicIds->contains($q->topic_id))->id,
-        ]);
-
-        $this->post(route('pre-test.submit'), ['answers' => $answers->all()])
+        // Semua benar kecuali soal No. 1 (M1) dan No. 16 (M9 & M13); semua butir sikap dijawab 4 (Setuju).
+        $this->post(route('pre-test.submit'), ['answers' => $this->answers(wrong: [1, 16], attitude: 4)])
             ->assertRedirect(route('pre-test.result'));
 
         $attempt = TestAttempt::query()->where('user_id', $this->mahasiswa->id)->firstOrFail();
         $this->assertSame('completed', $attempt->status);
-        $this->assertSame(10, $attempt->correct_count);
-        $this->assertEquals(18.18, (float) $attempt->score);
-        $this->assertFalse($attempt->is_passed);
+        $this->assertSame(23, $attempt->correct_count);
+        $this->assertSame(25, $attempt->total_questions);
+        $this->assertEquals(92, (float) $attempt->score);
+        $this->assertTrue($attempt->is_passed);
+        // 26 butir positif × 4 + 8 butir hambatan (skor terbalik) × 2 = 120.
+        $this->assertSame(120, $attempt->attitude_score);
 
-        $this->assertSame(11, $this->mahasiswa->abilityAssessments()->count());
-        // Rekomendasi hanya untuk topik lemah yang sudah memiliki materi: Pengelolaan Limbah dan Etika Batuk.
-        // Pengetahuan dan keterampilan sama-sama salah → materi dasar (pengetahuan) + materi kasus (keterampilan).
-        $recommendations = $this->mahasiswa->recommendations()->with('material', 'topic')->get();
-        $this->assertEqualsCanonicalizing(['Pengelolaan Limbah', 'Pengelolaan Limbah', 'Etika Batuk', 'Etika Batuk'], $recommendations->pluck('topic.title')->all());
-        foreach ($recommendations->groupBy('topic_id') as $perTopic) {
-            $this->assertEqualsCanonicalizing(['dasar', 'lanjut'], $perTopic->pluck('material.level')->all());
-            $this->assertContains('kasus', $perTopic->pluck('material.type')->all());
-        }
+        // Skor ≥ KKM tetap mempelajari modul dari soal yang salah, lalu 4 materi wajib pelengkap.
+        $recommended = $this->mahasiswa->recommendations()->with('topic')->orderBy('priority')->get();
+        $this->assertSame(['M1', 'M9', 'M5', 'M7', 'M10', 'M12', 'M13'], $recommended->pluck('topic.code')->all());
+        $this->assertStringStartsWith('Prioritas belajar', $recommended[0]->reason);
+        $this->assertStringStartsWith('Materi wajib pelengkap', $recommended[3]->reason);
+        $this->assertNull($recommended[3]->ability_assessment_id);
 
         $this->get(route('pre-test.result'))
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->component('pre-test/Result')
-                ->where('result.correct', 10)
-                ->where('result.total', 55)
-                ->where('result.percent', 18.18)
-                ->where('result.total_points', 200)
-                ->where('result.max_points', 1100)
-                ->has('topics', 11)
-                ->where('topics.0.title', 'Hand Hygiene')
-                ->where('topics.0.percent', 100)
-                ->where('topics.0.recommended', false)
-                ->where('topics.1.score', 100)
-                ->where('topics.2.percent', 0)
-                ->where('topics.2.recommended', true));
+                ->where('result.correct', 23)
+                ->where('result.total', 25)
+                ->where('result.percent', 92)
+                ->where('result.is_passed', true)
+                ->where('attitude.score', 120)
+                ->where('attitude.min', 34)
+                ->where('attitude.max', 170)
+                ->has('attitude.dimensions', 5)
+                ->has('modules', 13)
+                ->where('modules.0.code', 'M1')
+                ->where('modules.0.status', 'prioritas')
+                ->where('modules.0.correct', 4)
+                ->where('modules.0.total', 5)
+                ->where('modules.1.status', 'dikuasai')
+                ->where('modules.4.status', 'pelengkap')
+                ->where('modules.8.status', 'prioritas')
+                ->missing('next'));
+
+        // Rencana belajar ditampilkan terpisah, lewat tombol "Langkah Berikutnya".
+        $this->get(route('pre-test.plan'))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('pre-test/Rencana')
+                ->has('modules', 13)
+                ->where('isPassed', true)
+                ->where('next.slug', Topic::query()->where('code', 'M1')->firstOrFail()->materials()->first()->slug));
 
         $this->get(route('materi.index'))
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->component('materi/Index')
-                ->has('topics', 5)
-                ->where('topics.0.recommended', true)
-                ->where('topics.1.recommended', true)
-                ->where('topics.2.recommended', false));
+                ->has('topics', 13)
+                ->where('topics.0.code', 'M1')
+                ->where('topics.0.category', 'rendah')
+                ->where('topics.1.code', 'M9')
+                ->where('topics.2.code', 'M5')
+                ->where('topics.2.supplementary', true)
+                ->where('topics.2.recommended', true)
+                ->where('topics.6.recommended', false)
+                ->where('topics.6.category', 'tinggi')
+                // Kewaspadaan Transmisi selalu paling akhir.
+                ->where('topics.12.code', 'M13')
+                ->where('topics.12.recommended', true)
+                ->where('postTest.total', 7));
 
-        $this->get(route('materi.show', $topics->first()->materials()->first()))->assertOk();
         $this->get(route('dashboard'))
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->where('preTestDone', true)
-                ->where('preTestSummary.correct', 10)
-                ->where('preTestSummary.total', 55)
+                ->where('preTest.score', 92)
+                ->where('progress.total', 7)
                 ->etc());
+    }
+
+    #[Test]
+    public function semua_benar_hanya_mewajibkan_materi_pelengkap(): void
+    {
+        $this->actingAs($this->mahasiswa)->post(route('pre-test.start'));
+        $this->post(route('pre-test.submit'), ['answers' => $this->answers(wrong: [], attitude: 5)]);
+
+        $attempt = TestAttempt::query()->where('user_id', $this->mahasiswa->id)->firstOrFail();
+        $this->assertEquals(100, (float) $attempt->score);
+        // 26 × 5 + 8 × 1 (skor terbalik) = 138.
+        $this->assertSame(138, $attempt->attitude_score);
+
+        $this->assertSame(['M5', 'M7', 'M10', 'M12'], $this->mahasiswa->recommendations()->with('topic')->orderBy('priority')->get()->pluck('topic.code')->all());
+        $this->assertSame(0, $this->mahasiswa->abilityAssessments()->where('level', 'rendah')->count());
+        $this->assertSame(['completed' => 0, 'total' => 4], $this->mahasiswa->materialCompletion());
     }
 
     #[Test]
@@ -171,92 +218,31 @@ class PreTestTest extends TestCase
         $this->assertSame(1, TestAttempt::query()->where('user_id', $this->mahasiswa->id)->count());
     }
 
-    #[Test]
-    public function adaptive_learning_mengelompokkan_topik_berdasarkan_nilai_pre_test(): void
+    private function preTest(): TestModel
     {
-        $this->actingAs($this->mahasiswa)->post(route('pre-test.start'));
-
-        $preTest = TestModel::query()->where('kind', TestModel::KIND_PRE_TEST)->firstOrFail();
-        $topics = $this->preTestTopics()->keyBy('title');
-        // Jumlah jawaban benar per topik (dari 5 soal); topik lain dijawab benar semua.
-        $correctPerTopic = $topics->map(fn () => 5)->merge([
-            'Penggunaan APD' => 4,          // 80%
-            'Pengelolaan Limbah' => 3,      // 60%
-            'Pengendalian Lingkungan' => 2, // 40%, belum ada materi
-            'Etika Batuk' => 0,             // 0%
-        ])->mapWithKeys(fn (int $n, string $title) => [$topics[$title]->id => $n])->all();
-
-        $answers = [];
-        foreach ($preTest->questions()->with('options')->get()->groupBy('topic_id') as $topicId => $questions) {
-            foreach ($questions->values() as $i => $question) {
-                $answers[$question->id] = $question->options->firstWhere('is_correct', $i < $correctPerTopic[$topicId])->id;
-            }
-        }
-
-        $this->post(route('pre-test.submit'), ['answers' => $answers]);
-
-        $assessments = $this->mahasiswa->abilityAssessments()->with('topic')->get()->keyBy('topic.title');
-        $levels = $assessments->map->level;
-        // 5/5 sudah dikuasai, 3–4/5 perlu penguatan, 0–2/5 perlu dipelajari.
-        $this->assertSame('tinggi', $levels['Hand Hygiene']);
-        $this->assertSame('sedang', $levels['Penggunaan APD']);
-        $this->assertSame('sedang', $levels['Pengelolaan Limbah']);
-        $this->assertSame('rendah', $levels['Pengendalian Lingkungan']);
-        $this->assertSame('rendah', $levels['Etika Batuk']);
-
-        // Profil dimensi: soal pengetahuan (2) dijawab lebih dulu, lalu keterampilan (3).
-        $this->assertSame(['pengetahuan' => ['correct' => 2, 'total' => 2], 'keterampilan' => ['correct' => 2, 'total' => 3]], $assessments['Penggunaan APD']->detail['dimensions']);
-        $this->assertSame('keterampilan', $assessments['Penggunaan APD']->detail['focus']);
-        $this->assertSame('keterampilan', $assessments['Pengelolaan Limbah']->detail['focus']);
-        $this->assertSame('keduanya', $assessments['Etika Batuk']->detail['focus']);
-        $this->assertNull($assessments['Hand Hygiene']->detail['focus']);
-
-        // Prioritas dari nilai terendah. Keterampilan lemah → materi simulasi/kasus; keduanya lemah → materi dasar + kasus.
-        $recommendations = $this->mahasiswa->recommendations()->with('material')->orderBy('priority')->get();
-        $this->assertSame(
-            [$topics['Etika Batuk']->id, $topics['Etika Batuk']->id, $topics['Pengelolaan Limbah']->id, $topics['Penggunaan APD']->id],
-            $recommendations->pluck('topic_id')->all(),
-        );
-        $this->assertSame(['teks', 'kasus', 'kasus', 'kasus'], $recommendations->pluck('material.type')->all());
-        $this->assertSame('dasar', $recommendations[0]->material->level);
-        $this->assertStringStartsWith('Perlu dipelajari', $recommendations[0]->reason);
-        $this->assertStringEndsWith('penguatan pengetahuan', $recommendations[0]->reason);
-        $this->assertStringStartsWith('Perlu penguatan', $recommendations[3]->reason);
-        $this->assertStringEndsWith('penguatan keterampilan (simulasi/kasus tindakan)', $recommendations[3]->reason);
-
-        $this->get(route('pre-test.result'))
-            ->assertInertia(fn (Assert $page) => $page
-                ->where('criteria.0.label', 'Perlu dipelajari')
-                ->where('criteria.1.label', 'Perlu penguatan')
-                ->where('criteria.2.label', 'Sudah dikuasai')
-                ->where('topics.0.level', 'tinggi')
-                ->where('topics.0.recommended', false)
-                ->where('topics.0.focus', null)
-                ->where('topics.1.level', 'sedang')
-                ->where('topics.1.recommended', true)
-                ->where('topics.1.focus', 'keterampilan')
-                ->where('topics.1.dimensions.keterampilan.correct', 2)
-                ->where('topics.8.focus', 'keduanya')
-                ->where('topics.8.start_material.slug', $recommendations[0]->material->slug)
-                ->where('topics.3.start_material', null)
-                ->whereNot('topics.0.start_material', null));
-
-        $this->get(route('materi.index'))
-            ->assertInertia(fn (Assert $page) => $page
-                ->where('topics.0.category', 'rendah')
-                ->where('topics.0.title', 'Etika Batuk')
-                ->where('topics.1.category', 'sedang')
-                ->where('topics.2.title', 'Penggunaan APD')
-                ->where('topics.4.category', 'tinggi'));
+        return TestModel::query()->where('kind', TestModel::KIND_PRE_TEST)->firstOrFail();
     }
 
     /**
-     * Topik yang diujikan di pre-test, sesuai urutan kewaspadaan standar.
+     * Jawaban pre-test: soal pengetahuan benar kecuali nomor di $wrong, butir sikap dijawab $attitude (1–5).
      *
-     * @return Collection<int, Topic>
+     * @param  list<int>  $wrong  nomor soal pengetahuan (1–25) yang dijawab salah
+     * @return array<int, int>
      */
-    private function preTestTopics(): Collection
+    private function answers(array $wrong, int $attitude): array
     {
-        return Topic::query()->whereHas('questions.tests', fn ($q) => $q->where('kind', TestModel::KIND_PRE_TEST))->orderBy('order')->get();
+        /** @var Collection<int, Question> $questions */
+        $questions = $this->preTest()->questions()->with('options')->get();
+        $number = 0;
+
+        return $questions->mapWithKeys(function (Question $q) use (&$number, $wrong, $attitude) {
+            if ($q->isAttitude()) {
+                return [$q->id => $q->options->firstWhere('label', (string) $attitude)->id];
+            }
+
+            $number++;
+
+            return [$q->id => $q->options->firstWhere('is_correct', ! in_array($number, $wrong, true))->id];
+        })->all();
     }
 }

@@ -210,7 +210,9 @@ function submit() {
                                 <span
                                     class="bg-sidebar-primary size-5 rounded"
                                 ></span>
-                                <span class="text-xs font-bold">SERUNI-IPC</span>
+                                <span class="text-xs font-bold"
+                                    >SERUNI-IPC</span
+                                >
                             </div>
                             <p
                                 class="bg-sidebar-accent text-sidebar-accent-foreground mb-1 rounded px-2 py-1 text-[11px]"

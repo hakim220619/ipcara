@@ -11,6 +11,8 @@ import {
 } from '@lucide/vue';
 import { computed, ref } from 'vue';
 import GlowCard from '@/components/seruni-ipc/GlowCard.vue';
+import ModuleLogo from '@/components/seruni-ipc/ModuleLogo.vue';
+import { moduleTheme } from '@/lib/moduleTheme';
 import LatihanQuestion, {
     type LatihanQuestionData,
 } from '@/components/seruni-ipc/LatihanQuestion.vue';
@@ -21,7 +23,12 @@ import { index as postTestIndex } from '@/routes/post-test';
 type Outcome = 'mastery' | 'penguatan' | 'remedial' | 'ulang_materi';
 
 const props = defineProps<{
-    material: { title: string; slug: string; topic: string | null };
+    material: {
+        title: string;
+        slug: string;
+        topic: string | null;
+        code: string | null;
+    };
     result: {
         round: 'utama' | 'penguatan' | 'remedial';
         attempt_number: number;
@@ -31,6 +38,7 @@ const props = defineProps<{
         outcome: Outcome;
         duration_seconds: number | null;
         mastery_status: string;
+        next_count: number;
     };
     isLatest: boolean;
     focus: {
@@ -67,13 +75,13 @@ const meta = computed(() => {
         },
         penguatan: {
             title: 'Hampir menguasai, perkuat sedikit lagi',
-            text: `Benar ${r.correct} dari ${r.total}. Baca materi penguatan singkat di bawah, lalu kerjakan 2 soal penguatan.`,
+            text: `Benar ${r.correct} dari ${r.total}. Baca materi penguatan singkat di bawah, lalu kerjakan ${r.next_count} soal penguatan.`,
             gradient: 'from-amber-500 to-orange-600',
             icon: Lightbulb,
         },
         remedial: {
             title: 'Perlu remedial',
-            text: `Benar ${r.correct} dari ${r.total}. Pelajari kembali bagian materi yang belum dikuasai, lalu kerjakan 3 soal remedial.`,
+            text: `Benar ${r.correct} dari ${r.total}. Pelajari kembali bagian materi yang belum dikuasai, lalu kerjakan ${r.next_count} soal remedial. Lulus bila skor ≥ 80.`,
             gradient: 'from-rose-500 to-pink-600',
             icon: TriangleAlert,
         },
@@ -102,8 +110,8 @@ const nextLabel = computed(() => {
 const actionLabel = computed(
     () =>
         ({
-            penguatan: 'Kerjakan 2 Soal Penguatan',
-            remedial: 'Kerjakan 3 Soal Remedial',
+            penguatan: `Kerjakan ${props.result.next_count} Soal Penguatan`,
+            remedial: `Kerjakan ${props.result.next_count} Soal Remedial`,
             ulang_materi: 'Ulangi Latihan Utama',
             mastery: 'Latihan lagi',
         })[props.result.outcome],
@@ -143,6 +151,14 @@ const sectionHref = (anchor: string | null) =>
                 class="relative flex flex-col gap-6 md:flex-row md:items-center md:justify-between"
             >
                 <div class="flex max-w-xl flex-col gap-2">
+                    <span
+                        v-if="material.code"
+                        class="flex w-fit items-center gap-2 rounded-full bg-white/95 py-1 pr-3 pl-1 text-xs font-bold"
+                        :style="{ color: moduleTheme(material.code).to }"
+                    >
+                        <ModuleLogo :code="material.code" :size="28" />
+                        Latihan Soal · {{ material.topic }}
+                    </span>
                     <p class="text-sm text-white/80">
                         {{ material.title }} · percobaan ke-{{
                             result.attempt_number

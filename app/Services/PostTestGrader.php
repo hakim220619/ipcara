@@ -2,7 +2,6 @@
 
 namespace App\Services;
 
-use App\Models\AttemptAnswer;
 use App\Models\LearningActivity;
 use App\Models\TestAttempt;
 use Carbon\CarbonInterface;
@@ -11,7 +10,7 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * Penilaian post-test dengan rumus yang sama seperti pre-test agar hasilnya sebanding:
- * nilai per topik = benar / jumlah soal topik × 100, nilai akhir = rata-rata nilai topik.
+ * skor pengetahuan = benar / jumlah soal pengetahuan × 100, skor sikap ASPS = jumlah skor butir (34–170).
  * Post-test tidak mengubah penilaian kemampuan maupun rekomendasi materi.
  */
 class PostTestGrader
@@ -23,41 +22,20 @@ class PostTestGrader
     {
         $questions = $attempt->test->questions()
             ->where('is_active', true)
-            ->with('options:id,question_id,is_correct')
+            ->with(['options:id,question_id,label,is_correct', 'topics:id'])
             ->get();
 
         return DB::transaction(function () use ($questions, $answers, $attempt, $finishedAt) {
             $now = $finishedAt ?? now();
-            $perTopic = [];
-            $correct = 0;
-
-            foreach ($questions as $question) {
-                $option = $question->options->firstWhere('id', (int) $answers->get($question->id));
-                $isCorrect = (bool) $option?->is_correct;
-
-                AttemptAnswer::query()->updateOrCreate(
-                    ['test_attempt_id' => $attempt->id, 'question_id' => $question->id],
-                    [
-                        'question_option_id' => $option?->id,
-                        'is_correct' => $isCorrect,
-                        'answered_at' => $option ? $now : null,
-                    ],
-                );
-
-                $perTopic[$question->topic_id] ??= ['correct' => 0, 'total' => 0];
-                $perTopic[$question->topic_id]['total']++;
-                $perTopic[$question->topic_id]['correct'] += (int) $isCorrect;
-                $correct += (int) $isCorrect;
-            }
-
-            $topicScores = array_map(fn (array $t) => $t['correct'] / $t['total'] * 100, $perTopic);
-            $percent = $topicScores ? round(array_sum($topicScores) / count($topicScores), 2) : 0;
+            ['overall' => $overall] = PreTestGrader::tally($attempt, $questions, $answers, $now);
+            $percent = $overall['total'] > 0 ? round($overall['correct'] / $overall['total'] * 100, 2) : 0;
 
             $attempt->update([
                 'status' => 'completed',
-                'total_questions' => $questions->count(),
-                'correct_count' => $correct,
+                'total_questions' => $overall['total'],
+                'correct_count' => $overall['correct'],
                 'score' => $percent,
+                'attitude_score' => $overall['attitude'],
                 'is_passed' => $percent >= $attempt->test->passing_score,
                 'finished_at' => $now,
                 'duration_seconds' => (int) $attempt->started_at->diffInSeconds($now),
@@ -68,7 +46,12 @@ class PostTestGrader
                 'activity_type' => 'selesai_post_test',
                 'subject_type' => TestAttempt::class,
                 'subject_id' => $attempt->id,
-                'meta' => ['score' => $percent, 'correct' => $correct, 'total' => $questions->count()],
+                'meta' => [
+                    'score' => $percent,
+                    'correct' => $overall['correct'],
+                    'total' => $overall['total'],
+                    'attitude_score' => $overall['attitude'],
+                ],
             ]);
 
             return $attempt->refresh();

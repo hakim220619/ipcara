@@ -3,6 +3,8 @@ import { Head, router } from '@inertiajs/vue3';
 import { ArrowRight, CheckCheck, Flag } from '@lucide/vue';
 import { computed, onMounted, ref, watch } from 'vue';
 import GlowCard from '@/components/seruni-ipc/GlowCard.vue';
+import ModuleLogo from '@/components/seruni-ipc/ModuleLogo.vue';
+import { moduleGradient, moduleTheme } from '@/lib/moduleTheme';
 import LatihanQuestion, {
     type LatihanQuestionData,
 } from '@/components/seruni-ipc/LatihanQuestion.vue';
@@ -16,7 +18,12 @@ import {
 type Round = 'utama' | 'penguatan' | 'remedial';
 
 const props = defineProps<{
-    material: { title: string; slug: string; topic: string | null };
+    material: {
+        title: string;
+        slug: string;
+        topic: string | null;
+        code: string | null;
+    };
     attempt: { id: number; round: Round; attempt_number: number };
     questions: LatihanQuestionData[];
 }>();
@@ -34,17 +41,17 @@ const roundMeta: Record<Round, { label: string; hint: string; class: string }> =
     {
         utama: {
             label: 'Latihan Utama',
-            hint: '3 soal untuk mengukur penguasaan materi ini.',
+            hint: 'soal untuk mengukur penguasaan materi ini (lulus bila skor ≥ 80).',
             class: 'bg-primary/10 text-primary',
         },
         penguatan: {
             label: 'Soal Penguatan',
-            hint: '2 soal untuk memantapkan konsep yang belum kuat.',
+            hint: 'soal untuk memantapkan konsep yang belum kuat.',
             class: 'bg-warning/15 text-warning',
         },
         remedial: {
             label: 'Soal Remedial',
-            hint: '3 soal baru untuk indikator yang sama setelah mengulang materi.',
+            hint: 'soal untuk indikator yang sama setelah mengulang materi.',
             class: 'bg-destructive/10 text-destructive',
         },
     };
@@ -109,20 +116,38 @@ function finish() {
     <Head :title="`Latihan ${material.title}`" />
 
     <div class="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-5 p-4 md:p-6">
-        <div class="flex flex-col gap-2">
+        <!-- Banner komponen: warna dan logo khas setiap komponen PPI -->
+        <div
+            class="relative flex items-center gap-4 overflow-hidden rounded-3xl p-5 text-white shadow-lg md:p-6"
+            :style="{ background: moduleGradient(material.code) }"
+        >
+            <div
+                class="absolute -top-12 -right-12 size-44 rounded-full bg-white/15 blur-xl"
+                aria-hidden="true"
+            ></div>
             <span
-                class="w-fit rounded-full px-3 py-1 text-xs font-semibold"
-                :class="roundMeta[attempt.round].class"
-                >{{ roundMeta[attempt.round].label }} · percobaan ke-{{
-                    attempt.attempt_number
-                }}</span
+                class="relative flex shrink-0 items-center justify-center rounded-full bg-white p-1.5 shadow-md"
             >
-            <h1 class="text-2xl font-bold tracking-tight">
-                {{ material.title }}
-            </h1>
-            <p class="text-muted-foreground text-sm">
-                {{ roundMeta[attempt.round].hint }}
-            </p>
+                <ModuleLogo
+                    v-if="material.code"
+                    :code="material.code"
+                    :size="76"
+                />
+            </span>
+            <div class="relative flex flex-col gap-1.5">
+                <span
+                    class="w-fit rounded-full bg-white/90 px-3 py-1 text-xs font-semibold"
+                    :style="{ color: moduleTheme(material.code).to }"
+                    >Latihan Soal · {{ roundMeta[attempt.round].label }} ·
+                    percobaan ke-{{ attempt.attempt_number }}</span
+                >
+                <h1 class="text-2xl font-extrabold tracking-tight md:text-3xl">
+                    {{ material.title }}
+                </h1>
+                <p class="text-sm text-white/90">
+                    {{ questions.length }} {{ roundMeta[attempt.round].hint }}
+                </p>
+            </div>
         </div>
 
         <!-- Progres soal -->

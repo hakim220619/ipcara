@@ -12,8 +12,10 @@ import {
 } from '@lucide/vue';
 import { computed, nextTick, onMounted, ref } from 'vue';
 import GlowCard from '@/components/seruni-ipc/GlowCard.vue';
+import ModuleLogo from '@/components/seruni-ipc/ModuleLogo.vue';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { moduleTheme } from '@/lib/moduleTheme';
 import { dashboard } from '@/routes';
 import { index as postTestIndex } from '@/routes/post-test';
 import {
@@ -53,6 +55,7 @@ const props = defineProps<{
         last_score: number | null;
         in_progress: boolean;
         next_round: 'utama' | 'penguatan' | 'remedial';
+        next_count: number;
         last_attempt_id: number | null;
     } | null;
 }>();
@@ -94,10 +97,18 @@ const startPractice = () => {
 };
 
 const roundLabel = {
-    utama: 'Mulai 3 Soal Latihan',
-    penguatan: 'Kerjakan 2 Soal Penguatan',
-    remedial: 'Kerjakan 3 Soal Remedial',
+    utama: 'Mulai {n} Soal Latihan',
+    penguatan: 'Kerjakan {n} Soal Penguatan',
+    remedial: 'Kerjakan {n} Soal Remedial',
 };
+const practiceLabel = computed(() =>
+    props.practice
+        ? roundLabel[props.practice.next_round].replace(
+              '{n}',
+              String(props.practice.next_count),
+          )
+        : '',
+);
 const masteryMeta = {
     belum: {
         label: 'Belum dikerjakan',
@@ -157,16 +168,27 @@ const typeLabel = {
 
     <div class="flex flex-1 flex-col p-4 md:p-6">
         <GlowCard class="mx-auto w-full max-w-3xl">
-            <div>
-                <p class="text-muted-foreground text-xs">
-                    {{ material.topic.title }} · {{ typeLabel[material.type] }}
-                </p>
-                <h1 class="mt-1 text-2xl font-bold tracking-tight">
-                    {{ material.title }}
-                </h1>
-                <p v-if="material.summary" class="text-muted-foreground mt-1">
-                    {{ material.summary }}
-                </p>
+            <div class="flex items-center gap-4">
+                <ModuleLogo
+                    :code="material.topic.code"
+                    :size="84"
+                    :title="material.topic.title"
+                    class="drop-shadow-[0_8px_14px_rgba(30,136,229,0.3)]"
+                />
+                <div class="min-w-0">
+                    <p class="text-muted-foreground text-xs">
+                        {{ typeLabel[material.type] }}
+                    </p>
+                    <h1 class="mt-1 text-2xl font-bold tracking-tight">
+                        {{ material.title }}
+                    </h1>
+                    <p
+                        v-if="material.summary"
+                        class="text-muted-foreground mt-1"
+                    >
+                        {{ material.summary }}
+                    </p>
+                </div>
             </div>
 
             <div v-if="embedUrl" class="flex flex-col gap-2">
@@ -199,7 +221,11 @@ const typeLabel = {
             <article
                 v-if="material.content"
                 ref="article"
-                class="[&_h2]:text-primary [&_a]:text-primary text-sm leading-relaxed [&_a]:underline [&_h2]:mt-5 [&_h2]:text-lg [&_h2]:font-semibold [&_h3]:mt-4 [&_h3]:font-semibold [&_img]:my-3 [&_img]:rounded-xl [&_ol]:mt-2 [&_ol]:list-decimal [&_ol]:pl-5 [&_p]:mt-2 [&_sup]:text-primary [&_sup]:ml-0.5 [&_sup]:font-semibold [&_ul]:mt-2 [&_ul]:list-disc [&_ul]:pl-5"
+                class="materi-konten"
+                :style="{
+                    '--modul': moduleTheme(material.topic.code).from,
+                    '--modul-tua': moduleTheme(material.topic.code).to,
+                }"
                 v-html="material.content"
             />
 
@@ -215,13 +241,14 @@ const typeLabel = {
                 >
                     <BookMarked class="size-4" /> Daftar Pustaka
                 </h2>
-                <ol class="mt-2 flex flex-col gap-1.5">
+                <ol class="mt-2 flex flex-col gap-0.5">
                     <li
                         v-for="(reference, i) in material.references"
                         :key="i"
-                        class="text-muted-foreground flex gap-2 text-xs leading-relaxed"
+                        class="text-muted-foreground flex gap-1.5 text-[10px] leading-snug"
                     >
-                        <span class="text-primary w-4 shrink-0 font-semibold"
+                        <span
+                            class="text-primary w-4 shrink-0 text-right font-semibold"
                             >{{ i + 1 }}.</span
                         >
                         <span>{{ reference }}</span>
@@ -272,7 +299,8 @@ const typeLabel = {
                                 }}</template
                             >
                             <template v-else
-                                >3 soal untuk memastikan Anda menguasai materi
+                                >{{ practice.next_count }} soal (pengertian +
+                                kasus) untuk memastikan Anda menguasai materi
                                 ini.</template
                             >
                         </p>
@@ -315,7 +343,7 @@ const typeLabel = {
                         :disabled="startingPractice"
                         @click="startPractice"
                     >
-                        <PenLine /> {{ roundLabel[practice.next_round] }}
+                        <PenLine /> {{ practiceLabel }}
                     </Button>
                 </div>
             </div>

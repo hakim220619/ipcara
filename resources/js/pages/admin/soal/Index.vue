@@ -21,6 +21,8 @@ type QuestionRow = {
     id: number;
     question_text: string;
     topic: string | null;
+    modules: string;
+    type: 'pilihan_ganda' | 'benar_salah' | 'skala_sikap';
     difficulty: 'mudah' | 'sedang' | 'sulit';
     correct: string | null;
     is_active: boolean;
@@ -226,6 +228,11 @@ const difficultyColor: Record<QuestionRow['difficulty'], string> = {
                             </td>
                             <td class="py-3 pr-3 whitespace-nowrap">
                                 {{ q.topic }}
+                                <span
+                                    v-if="q.modules"
+                                    class="text-muted-foreground block text-[11px]"
+                                    >Modul: {{ q.modules }}</span
+                                >
                             </td>
                             <td class="py-3 pr-3">
                                 <span
@@ -239,7 +246,16 @@ const difficultyColor: Record<QuestionRow['difficulty'], string> = {
                             <td class="py-3 pr-3 text-center">
                                 <span
                                     class="bg-primary text-primary-foreground inline-flex size-7 items-center justify-center rounded-lg text-xs font-semibold"
-                                    >{{ q.correct ?? '-' }}</span
+                                    :title="
+                                        q.type === 'skala_sikap'
+                                            ? 'Skala sikap 1–5'
+                                            : undefined
+                                    "
+                                    >{{
+                                        q.type === 'skala_sikap'
+                                            ? '1–5'
+                                            : (q.correct ?? '-')
+                                    }}</span
                                 >
                             </td>
                             <td class="py-3 pr-3">

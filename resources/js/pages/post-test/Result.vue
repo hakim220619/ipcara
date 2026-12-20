@@ -1,16 +1,10 @@
 <script setup lang="ts">
 import { Head } from '@inertiajs/vue3';
-import {
-    ArrowRight,
-    Award,
-    CheckCircle2,
-    Clock,
-    TrendingUp,
-    XCircle,
-} from '@lucide/vue';
+import { ArrowRight, Award, CheckCircle2, Clock, XCircle } from '@lucide/vue';
 import { computed } from 'vue';
+import { shortModuleTitle } from '@/lib/moduleLabel';
+import AreaChart from '@/components/seruni-ipc/AreaChart.vue';
 import GlowCard from '@/components/seruni-ipc/GlowCard.vue';
-import ProgressBar from '@/components/seruni-ipc/ProgressBar.vue';
 import StatRing from '@/components/seruni-ipc/StatRing.vue';
 import { Button } from '@/components/ui/button';
 import LearningReport, {
@@ -51,8 +45,25 @@ const props = defineProps<{
         max_score: number;
     }[];
     overallLevel: Level;
+    attitude: AttitudeSummary | null;
+    preAttitude: AttitudeSummary | null;
     report: LearningReportData;
 }>();
+
+type AttitudeSummary = {
+    score: number;
+    min: number;
+    max: number;
+    dimensions: { name: string; score: number; min: number; max: number }[];
+};
+
+// Status keseluruhan berdasarkan KKM (skor pengetahuan ≥ KKM).
+const overallColor = computed(() =>
+    props.result.is_passed ? 'var(--color-success)' : 'var(--color-warning)',
+);
+const overallLabel = computed(() =>
+    props.result.is_passed ? 'Mencapai KKM' : 'Belum mencapai KKM',
+);
 
 function scrollToReport() {
     document
@@ -66,42 +77,6 @@ defineOptions({
     },
 });
 
-const levelColor: Record<Level, string> = {
-    rendah: 'var(--color-destructive)',
-    sedang: 'var(--color-warning)',
-    tinggi: 'var(--color-success)',
-};
-
-const levelMeta = computed(() => {
-    const meta: Record<Level, { label: string; color: string }> = {
-        rendah: { label: 'Rendah', color: levelColor.rendah },
-        sedang: { label: 'Sedang', color: levelColor.sedang },
-        tinggi: { label: 'Tinggi', color: levelColor.tinggi },
-    };
-    props.criteria.forEach((c) => (meta[c.level].label = c.label));
-    return meta;
-});
-
-const rangeLabel = (c: { min_score: number; max_score: number }) =>
-    `(${Math.round(c.min_score)}–${Math.floor(c.max_score)}%)`;
-
-const delta = (post: number, pre: number | null) =>
-    pre === null ? null : Math.round((post - pre) * 10) / 10;
-
-const overallDelta = computed(() =>
-    delta(props.result.percent, props.result.pre_percent),
-);
-
-const deltaClass = (d: number | null) =>
-    d === null || d === 0
-        ? 'text-muted-foreground'
-        : d > 0
-          ? 'text-success'
-          : 'text-destructive';
-
-const deltaText = (d: number | null) =>
-    d === null ? '-' : `${d > 0 ? '+' : ''}${formatNumber(d)}`;
-
 const duration = computed(() => {
     const s = props.result.duration_seconds ?? 0;
     return `${Math.floor(s / 60)} mnt ${s % 60} dtk`;
@@ -111,6 +86,20 @@ const formatNumber = (value: number) =>
     Number.isInteger(value) ? String(value) : value.toFixed(1);
 
 const formatPercent = (value: number) => `${formatNumber(value)}%`;
+
+// Grafik skor per topik untuk kartu "Hasil Evaluasi Akhir".
+const preSeries = computed(() =>
+    props.topics.map((t) => ({
+        label: shortModuleTitle(t.title),
+        value: t.pre_score ?? 0,
+    })),
+);
+const postSeries = computed(() =>
+    props.topics.map((t) => ({
+        label: shortModuleTitle(t.title),
+        value: t.score,
+    })),
+);
 </script>
 
 <template>
@@ -131,6 +120,51 @@ const formatPercent = (value: number) => `${formatNumber(value)}%`;
             </p>
         </div>
 
+        <GlowCard class="items-center gap-5 md:p-8">
+            <h2 class="text-center text-xl font-bold md:text-2xl">
+                Hasil Evaluasi Akhir - Post-Test
+            </h2>
+            <div
+                class="grid w-full items-center gap-4 rounded-2xl border border-sky-100 p-4 md:grid-cols-[1fr_auto_1fr]"
+            >
+                <div>
+                    <p class="text-center text-lg font-bold">
+                        Pre-Test ({{
+                            result.pre_percent === null
+                                ? '-'
+                                : Math.round(result.pre_percent)
+                        }}%)
+                    </p>
+                    <AreaChart
+                        :data="preSeries"
+                        color="#38bdf8"
+                        :show-labels="false"
+                    />
+                </div>
+                <p class="text-center text-3xl font-black text-slate-700">VS</p>
+                <div>
+                    <p class="text-center text-lg font-bold">
+                        Post-Test ({{ Math.round(result.percent) }}%)
+                    </p>
+                    <AreaChart
+                        :data="postSeries"
+                        color="#2563eb"
+                        :show-labels="false"
+                    />
+                </div>
+            </div>
+            <p
+                class="flex items-center gap-2 text-4xl font-black tracking-wide"
+                :class="
+                    result.is_passed ? 'text-emerald-600' : 'text-amber-500'
+                "
+            >
+                <CheckCircle2 v-if="result.is_passed" class="size-10" />
+                <XCircle v-else class="size-10" />
+                {{ result.is_passed ? 'LULUS' : 'BELUM LULUS' }}
+            </p>
+        </GlowCard>
+
         <GlowCard class="md:p-7">
             <div
                 class="flex flex-col items-center gap-6 md:flex-row md:items-center md:gap-10"
@@ -139,38 +173,38 @@ const formatPercent = (value: number) => `${formatNumber(value)}%`;
                     :value="result.percent"
                     :size="168"
                     :stroke="14"
-                    :color="levelMeta[props.overallLevel].color"
-                    label="Persentase keseluruhan"
+                    :color="overallColor"
+                    label="Skor pengetahuan"
                 />
                 <div
                     class="grid w-full flex-1 gap-3 sm:grid-cols-2 xl:grid-cols-4"
                 >
                     <div class="bg-secondary/60 rounded-2xl p-4">
-                        <p class="text-muted-foreground text-xs">Total Nilai</p>
+                        <p class="text-muted-foreground text-xs">
+                            Skor Sikap (ASPS)
+                        </p>
                         <p class="mt-1 text-3xl font-bold tabular-nums">
-                            {{ formatNumber(result.total_points)
+                            {{ attitude?.score ?? '-'
                             }}<span class="text-muted-foreground text-lg"
-                                >/{{ result.max_points }}</span
+                                >/{{ attitude?.max ?? 170 }}</span
                             >
                         </p>
                         <p class="text-muted-foreground text-xs">
-                            jumlah nilai {{ topics.length }} topik
+                            pre-test {{ preAttitude?.score ?? '-' }}
                         </p>
                     </div>
                     <div class="bg-secondary/60 rounded-2xl p-4">
                         <p class="text-muted-foreground text-xs">
-                            Persentase Keseluruhan
+                            Skor Pengetahuan
                         </p>
                         <p class="mt-1 text-3xl font-bold tabular-nums">
                             {{ formatPercent(result.percent) }}
                         </p>
                         <p
                             class="text-xs font-medium"
-                            :style="{
-                                color: levelMeta[props.overallLevel].color,
-                            }"
+                            :style="{ color: overallColor }"
                         >
-                            Kemampuan {{ levelMeta[props.overallLevel].label }}
+                            {{ overallLabel }}
                         </p>
                     </div>
                     <div class="bg-secondary/60 rounded-2xl p-4">
@@ -213,252 +247,13 @@ const formatPercent = (value: number) => `${formatNumber(value)}%`;
             </div>
         </GlowCard>
 
-        <div class="grid gap-5 lg:grid-cols-[1.6fr_1fr]">
-            <GlowCard
-                title="Penilaian per Topik"
-                subtitle="Nilai tiap topik 0–100 dan persentasenya, beserta total seluruh topik"
-            >
-                <div class="overflow-x-auto">
-                    <table class="w-full min-w-[680px] text-sm">
-                        <thead>
-                            <tr
-                                class="text-muted-foreground border-b text-left text-xs"
-                            >
-                                <th class="py-2 pr-3 font-medium">Topik</th>
-                                <th class="py-2 pr-3 text-center font-medium">
-                                    Benar
-                                </th>
-                                <th class="py-2 pr-3 text-center font-medium">
-                                    Pre-test
-                                </th>
-                                <th class="py-2 pr-3 text-center font-medium">
-                                    Nilai
-                                </th>
-                                <th class="w-40 py-2 pr-3 font-medium">
-                                    Persentase
-                                </th>
-                                <th class="py-2 pr-3 font-medium">Kategori</th>
-                                <th class="py-2 text-right font-medium">
-                                    Perubahan
-                                </th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            <tr
-                                v-for="topic in topics"
-                                :key="topic.id"
-                                class="border-b"
-                            >
-                                <td class="py-3 pr-3">
-                                    <p class="font-medium">{{ topic.title }}</p>
-                                </td>
-                                <td
-                                    class="text-muted-foreground py-3 pr-3 text-center tabular-nums"
-                                >
-                                    <template v-if="topic.total"
-                                        >{{ topic.correct }}/{{
-                                            topic.total
-                                        }}</template
-                                    >
-                                    <template v-else>-</template>
-                                </td>
-                                <td
-                                    class="text-muted-foreground py-3 pr-3 text-center tabular-nums"
-                                >
-                                    {{
-                                        topic.pre_score === null
-                                            ? '-'
-                                            : formatNumber(topic.pre_score)
-                                    }}
-                                </td>
-                                <td
-                                    class="py-3 pr-3 text-center text-base font-bold tabular-nums"
-                                    :style="{
-                                        color: levelMeta[topic.level].color,
-                                    }"
-                                >
-                                    {{ formatNumber(topic.score) }}
-                                </td>
-                                <td class="py-3 pr-3">
-                                    <div class="flex items-center gap-2">
-                                        <ProgressBar
-                                            class="flex-1"
-                                            :value="topic.percent"
-                                            :show-value="false"
-                                            :color="
-                                                levelMeta[topic.level].color
-                                            "
-                                        />
-                                        <span
-                                            class="w-12 text-right text-xs tabular-nums"
-                                            >{{
-                                                formatPercent(topic.percent)
-                                            }}</span
-                                        >
-                                    </div>
-                                </td>
-                                <td class="py-3 pr-3">
-                                    <span
-                                        class="text-xs font-medium"
-                                        :style="{
-                                            color: levelMeta[topic.level].color,
-                                        }"
-                                        >{{
-                                            levelMeta[topic.level].label
-                                        }}</span
-                                    >
-                                </td>
-                                <td
-                                    class="py-3 text-right text-sm font-semibold tabular-nums"
-                                    :class="
-                                        deltaClass(
-                                            delta(topic.score, topic.pre_score),
-                                        )
-                                    "
-                                >
-                                    {{
-                                        deltaText(
-                                            delta(topic.score, topic.pre_score),
-                                        )
-                                    }}
-                                </td>
-                            </tr>
-                        </tbody>
-                        <tfoot>
-                            <tr class="bg-secondary/60 font-semibold">
-                                <td class="rounded-l-xl px-3 py-3">
-                                    Total Keseluruhan
-                                </td>
-                                <td class="py-3 pr-3 text-center tabular-nums">
-                                    {{ result.correct }}/{{ result.total }}
-                                </td>
-                                <td
-                                    class="text-muted-foreground py-3 pr-3 text-center tabular-nums"
-                                >
-                                    {{
-                                        result.pre_percent === null
-                                            ? '-'
-                                            : formatPercent(result.pre_percent)
-                                    }}
-                                </td>
-                                <td
-                                    class="py-3 pr-3 text-center text-base tabular-nums"
-                                >
-                                    {{ formatNumber(result.total_points)
-                                    }}<span
-                                        class="text-muted-foreground text-xs font-normal"
-                                        >/{{ result.max_points }}</span
-                                    >
-                                </td>
-                                <td class="py-3 pr-3">
-                                    <div class="flex items-center gap-2">
-                                        <ProgressBar
-                                            class="flex-1"
-                                            :value="result.percent"
-                                            :show-value="false"
-                                            :color="
-                                                levelMeta[props.overallLevel]
-                                                    .color
-                                            "
-                                        />
-                                        <span
-                                            class="w-12 text-right text-xs tabular-nums"
-                                            >{{
-                                                formatPercent(result.percent)
-                                            }}</span
-                                        >
-                                    </div>
-                                </td>
-                                <td class="py-3 pr-3">
-                                    <span
-                                        class="text-xs"
-                                        :style="{
-                                            color: levelMeta[props.overallLevel]
-                                                .color,
-                                        }"
-                                        >{{
-                                            levelMeta[props.overallLevel].label
-                                        }}</span
-                                    >
-                                </td>
-                                <td
-                                    class="rounded-r-xl py-3 pr-3 text-right text-sm tabular-nums"
-                                    :class="deltaClass(overallDelta)"
-                                >
-                                    {{ deltaText(overallDelta) }}
-                                </td>
-                            </tr>
-                        </tfoot>
-                    </table>
-                </div>
-                <p class="text-muted-foreground text-xs">
-                    Persentase keseluruhan = total nilai ÷ nilai maksimum ({{
-                        result.max_points
-                    }}) × 100%.
-                </p>
-                <div class="text-muted-foreground flex flex-wrap gap-4 text-xs">
-                    <span
-                        v-for="c in criteria"
-                        :key="c.level"
-                        class="inline-flex items-center gap-1.5"
-                    >
-                        <span
-                            class="size-2.5 rounded-full"
-                            :style="{ background: levelColor[c.level] }"
-                        ></span>
-                        {{ c.label }} {{ rangeLabel(c) }}
-                    </span>
-                </div>
-            </GlowCard>
-
-            <GlowCard
-                title="Perbandingan dengan Pre-Test"
-                subtitle="Peningkatan kemampuan setelah belajar"
-            >
-                <div
-                    class="flex items-center justify-around gap-3 rounded-2xl bg-gradient-to-br from-violet-500/10 to-fuchsia-500/10 p-5"
-                >
-                    <div class="text-center">
-                        <p class="text-muted-foreground text-xs">Pre-test</p>
-                        <p class="text-3xl font-bold tabular-nums">
-                            {{
-                                result.pre_percent === null
-                                    ? '-'
-                                    : formatNumber(result.pre_percent)
-                            }}
-                        </p>
-                    </div>
-                    <TrendingUp class="text-primary size-7" />
-                    <div class="text-center">
-                        <p class="text-muted-foreground text-xs">Post-test</p>
-                        <p class="text-primary text-3xl font-bold tabular-nums">
-                            {{ formatNumber(result.percent) }}
-                        </p>
-                    </div>
-                </div>
-                <p class="text-center text-sm">
-                    Perubahan
-                    <strong
-                        class="text-lg tabular-nums"
-                        :class="deltaClass(overallDelta)"
-                        >{{ deltaText(overallDelta) }}</strong
-                    >
-                    poin
-                </p>
-                <p class="text-muted-foreground text-xs">
-                    Nilai post-test dihitung dari jawaban post-test saja; nilai
-                    latihan materi tidak menggantikannya.
-                </p>
-
-                <Button
-                    size="lg"
-                    class="mt-auto w-full bg-gradient-to-r from-cyan-500 to-fuchsia-600 text-white shadow-[0_0_18px_rgba(34,211,238,0.45)] hover:brightness-110"
-                    @click="scrollToReport"
-                >
-                    Lihat Laporan &amp; Kesimpulan <ArrowRight />
-                </Button>
-            </GlowCard>
-        </div>
+        <Button
+            size="lg"
+            class="w-full bg-gradient-to-r from-cyan-500 to-fuchsia-600 text-white shadow-[0_0_18px_rgba(34,211,238,0.45)] hover:brightness-110 sm:w-auto sm:self-center"
+            @click="scrollToReport"
+        >
+            Lihat Laporan &amp; Kesimpulan <ArrowRight />
+        </Button>
 
         <LearningReport id="laporan" class="scroll-mt-4" :report="report" />
     </div>
